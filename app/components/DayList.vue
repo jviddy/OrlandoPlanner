@@ -21,7 +21,8 @@ function selectDay(index: number) {
 
 <template>
   <div class="daylist">
-    <div v-for="(day, i) in store.days" :key="day.id" class="drow">
+    <div v-for="(day, i) in store.days" :key="day.id" class="drow-wrap">
+    <div class="drow">
       <button type="button" class="drow__main" @click="selectDay(i)">
         <span class="drow__date">
           <span class="drow__dow">{{ dow(parseISO(day.date)) }}</span>
@@ -41,6 +42,7 @@ function selectDay(index: number) {
           {{ day.items.length }} planned
         </span>
       </button>
+      <DayNotes :day-id="day.id" :read-only="readOnly" icon-only />
       <button
         type="button"
         class="drow__open"
@@ -50,6 +52,8 @@ function selectDay(index: number) {
         <AppIcon name="arrowLeft" :size="14" />
       </button>
     </div>
+    <p v-if="day.note.trim()" class="drow__note"><AppIcon name="note" :size="15" /> <span>{{ day.note }}</span></p>
+    </div>
   </div>
 </template>
 
@@ -58,6 +62,13 @@ function selectDay(index: number) {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.drow-wrap { min-width:0; }
+.drow__note { display:none; }
+@media (min-width:700px) {
+  .drow__note { display:flex; gap:8px; align-items:flex-start; padding:9px 13px; background:#fff8e5; border-radius:10px; margin-top:4px; color:var(--text-muted); font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .drow__note svg { flex:none; color:var(--c-navy); }
+  .drow__note span { min-width:0; }
 }
 .drow {
   display: flex;

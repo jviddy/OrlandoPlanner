@@ -74,8 +74,8 @@ function cancel() {
           <div v-if="cell === null" class="cell cell--blank" aria-hidden="true">
             <span class="cell__dow">{{ colDow[ci] }}</span>
           </div>
+          <div v-else class="cell-wrap">
           <button
-            v-else
             type="button"
             class="cell"
             :aria-label="`Day ${cell + 1}`"
@@ -116,6 +116,8 @@ function cancel() {
               {{ dayCell(cell).hotel }}
             </span>
           </button>
+          <div v-if="store.days[cell]?.note.trim()" class="cell-note"><DayNotes :day-id="store.days[cell]!.id" :read-only="readOnly" icon-only /></div>
+          </div>
         </template>
       </div>
     </section>
@@ -153,6 +155,10 @@ function cancel() {
   padding: 11px 5px 10px;
   box-shadow: var(--sh-week);
 }
+.cell-wrap { min-width:0; display:flex; flex-direction:column; align-items:center; }
+.cell-wrap .cell { width:100%; }
+.cell-note { margin-top:3px; }
+.cell-note :deep(.note-trigger) { min-height:28px; width:30px; }
 .cell {
   min-width: 0;
   min-height: 102px;

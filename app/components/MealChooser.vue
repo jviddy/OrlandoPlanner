@@ -9,6 +9,7 @@ const props = defineProps<{
   stayNames?: string[]
 }>()
 const emit = defineEmits<{ choose: [place: Place, period: MealPeriod] }>()
+const store = useTripStore()
 const period = ref<MealPeriod>(props.initialPeriod)
 const style = ref<MealStyle>('any')
 const budget = ref<MealBudget>('any')
@@ -16,7 +17,7 @@ const nearbyOnly = ref(true)
 const limit = ref(4)
 const suggestions = computed(() => recommendMeals({
   period: period.value, style: style.value, budget: budget.value, nearbyOnly: nearbyOnly.value,
-}, props.parkIds, props.stayNames))
+}, props.parkIds, props.stayNames, store.restaurantPreferences ?? []))
 watch(period, value => { if (value === 'snack' && style.value === 'character') style.value = 'any' })
 watch([period, style, budget, nearbyOnly], () => { limit.value = 4 })
 </script>

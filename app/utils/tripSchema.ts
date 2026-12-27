@@ -1,6 +1,6 @@
 import { addDays, diffDays, parseISO, toISO } from '~/composables/useDates'
 import { findAirport, parseRoute } from '~/data/airports'
-import type { Day, DayItem, Flight, Stay, TripState } from '~/types/trip'
+import type { Day, DayItem, Flight, Stay, TripState, RestaurantPreference } from '~/types/trip'
 
 export const TRIP_SCHEMA_VERSION = 3
 
@@ -145,6 +145,7 @@ export function migratePersistedTrip(raw: any, makeId: IdFactory = createStableI
     days: Array.isArray(raw?.days)
       ? raw.days.map((day: unknown) => migrateDay(day, used, makeId))
       : [],
+    restaurantPreferences: migrateRestaurantPreferences(raw?.restaurantPreferences),
     customActivities: Array.isArray(raw?.customActivities) ? raw.customActivities : [],
     recovery: {
       removedDays: recoveryDays,
@@ -170,9 +171,21 @@ export function migratePersistedTrip(raw: any, makeId: IdFactory = createStableI
     | 'bookingPhone'
     | 'partySize'
     | 'days'
+    | 'restaurantPreferences'
     | 'customActivities'
     | 'recovery'
   >
+}
+
+function migrateRestaurantPreferences(value: unknown): RestaurantPreference[] {
+  if (!Array.isArray(value)) return []
+  const entries = new Map<string, RestaurantPreference>()
+  for (const raw of value) {
+    if (typeof raw?.placeId !== 'string' || !raw.placeId.trim() || raw.placeId.length > 160) continue
+    if (raw.priority !== 'must' && raw.priority !== 'want' && raw.priority !== 'maybe') continue
+    entries.set(raw.placeId, { placeId: raw.placeId, priority: raw.priority })
+  }
+  return [...entries.values()].slice(0, 500)
 }
 
 function hasPlanningContent(day: Day): boolean {

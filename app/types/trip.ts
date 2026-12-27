@@ -97,6 +97,9 @@ export interface UndoEntry {
   }>
 }
 
+export type RestaurantPriority = 'must' | 'want' | 'maybe'
+export interface RestaurantPreference { placeId: string; priority: RestaurantPriority }
+
 export interface TripState {
   version: number
   /** Stable identity used by the repository boundary and future URLs. */
@@ -126,6 +129,8 @@ export interface TripState {
   partySize: number | null
 
   days: Day[]
+  /** Optional on older trip data; migrated to an empty list. */
+  restaurantPreferences?: RestaurantPreference[]
 
   /** User-defined off-park options, added from the quick-assign sheet. */
   customActivities: CustomActivity[]

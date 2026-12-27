@@ -14,7 +14,7 @@ import {
   toISO,
   todayUTC,
 } from '~/composables/useDates'
-import type { Day, DayItem, TripState } from '~/types/trip'
+import type { Day, DayItem, TripState, RestaurantPriority } from '~/types/trip'
 import {
   createStableId,
   refitDaysWithRecovery,
@@ -52,6 +52,7 @@ function blankState(): TripState {
     bookingPhone: '',
     partySize: null,
     days: [],
+    restaurantPreferences: [],
     customActivities: [],
     recovery: { removedDays: [], updatedAt: '' },
     selectedDay: null,
@@ -562,6 +563,12 @@ export const useTripStore = defineStore('orlando-trip', {
         { id, resort: 'off', name: label, short: label, glyph },
       ]
       return id
+    },
+
+    setRestaurantPriority(placeId: string, priority: RestaurantPriority | null) {
+      const preferences = this.restaurantPreferences ?? []
+      const old = preferences.filter(p => p.placeId !== placeId)
+      this.restaurantPreferences = priority ? [...old, { placeId, priority }] : old
     },
 
     setDayNote(index: number, note: string) {

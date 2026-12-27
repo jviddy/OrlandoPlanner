@@ -72,7 +72,10 @@ onMounted(() => void ensureCrowdsLoaded())
       </div>
     </section>
 
-    <p v-if="day.note" class="plan-card__note">{{ day.note }}</p>
+    <section v-if="day.note.trim() || !readOnly" class="plan-card__notes">
+      <div class="plan-card__notes-head"><span class="group-label">Day notes</span><DayNotes :day-id="day.id" :read-only="readOnly" /></div>
+      <p v-if="day.note.trim()" class="plan-card__note">{{ day.note }}</p>
+    </section>
     <div v-if="!readOnly" class="plan-card__actions">
       <button type="button" @click.stop="emit('addMeal')">+ Meal</button>
       <button type="button" @click.stop="emit('addBooking')">+ Booking</button>
@@ -106,7 +109,9 @@ onMounted(() => void ensureCrowdsLoaded())
 .plan-card__item time { color:var(--text-faint); font-size:11px; }
 .plan-card__item span { color:var(--text); font-weight:600; }
 .plan-card__item small { padding:3px 6px; border-radius:var(--r-pill); background:#eef0f3; color:var(--text-faint); font-size:9px; font-weight:700; text-transform:uppercase; }
-.plan-card__note { padding:10px 12px; border-left:3px solid var(--warm-border); color:var(--text-muted); font-size:12px; line-height:1.45; }
+.plan-card__notes-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.plan-card__note { display:none; padding:10px 12px; border-left:3px solid var(--warm-border); color:var(--text-muted); font-size:12px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media (min-width:760px) { .plan-card__note { display:block; } }
 .plan-card__actions { display:grid; grid-template-columns:auto auto auto minmax(0, 1fr); gap:6px; margin-top:auto; padding-top:13px; border-top:1px solid var(--warm-rule); }
 .plan-card__actions button { padding:8px; border-radius:9px; background:#f2f4f9; color:var(--c-navy); font-size:11px; font-weight:800; }
 .plan-card__actions .plan-card__open { display:flex; align-items:center; justify-content:space-between; background:var(--c-navy); color:#fff; }

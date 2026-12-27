@@ -1,5 +1,6 @@
 import { RESTAURANTS, findPlace, normalisePlaceName } from './places'
 import type { Place } from './places'
+import type { RestaurantPreference } from '../types/trip'
 
 export type MealPeriod = 'breakfast' | 'lunch' | 'dinner' | 'snack'
 export type MealStyle = 'any' | 'quick' | 'table' | 'character' | 'lounge'
@@ -77,6 +78,7 @@ export function recommendMeals(
   preferences: MealPreferences,
   parkIds: readonly (string | null | undefined)[] = [],
   stayNames: readonly string[] = [],
+  preferencesList: readonly RestaurantPreference[] = [],
 ): MealSuggestion[] {
   const parks = parkIds.filter((id): id is string => Boolean(id))
   const stays = stayNames.map(name => findPlace('hotel', name)?.id).filter(Boolean)
@@ -106,6 +108,7 @@ export function recommendMeals(
       nearby ? 'In the same resort area' : contextKnown ? 'Elsewhere in Orlando' : 'In the dining catalogue'
     return [{ place, reason, character, rank }]
   })
-  return candidates.sort((a, b) => a.rank - b.rank || a.place.name.localeCompare(b.place.name))
+  const preferred = new Map(preferencesList.map(p => [p.placeId, p.priority === 'must' ? 0 : p.priority === 'want' ? 1 : 2]))
+  return candidates.sort((a, b) => a.rank - b.rank || (preferred.get(a.place.id) ?? 3) - (preferred.get(b.place.id) ?? 3) || a.place.name.localeCompare(b.place.name))
     .map(({ place, reason, character }) => ({ place, reason, character }))
 }
