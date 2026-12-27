@@ -485,7 +485,8 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0;
   height: 100dvh;
-  z-index: 40;
+  /* Keep the whole picker (including its scrim) above the header and nav drawer. */
+  z-index: 70;
   overflow: hidden;
 }
 .sheet-scrim {
