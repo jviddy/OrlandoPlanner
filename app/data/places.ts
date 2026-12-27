@@ -17,6 +17,8 @@ export interface Place {
   nearbyParkIds: string[]
   category: string
   price: string
+  /** Approximate catalogue price tier (1–4); not a live quote. */
+  priceBand?: number
   url: string
   linkLabel: string
   aliases?: string[]
@@ -669,7 +671,7 @@ function makeRestaurants(rows:Record<string,string[]>, resort:PlaceResort):Place
     const path = disneyDiningPaths[locationId] ?? locationId
     const direct = Boolean(slug)
     const url = direct ? (resort==='disney' ? disney+'/dining/'+path+'/'+slug+'/menus/' : universal+'/things-to-do/dining/'+slug) : resort==='disney' ? diningDirectory : locationId==='eu' || locationId==='helios-grand' ? universal+'/theme-parks/epic-universe/dining' : locationId==='citywalk' ? universal+'/theme-parks/citywalk' : hotel ? hotel.url : universalDining
-    return { id:'dining-'+locationId+'-'+normalisePlaceName(name).replace(/ /g,'-'), name, kind:'restaurant' as const, resort, locationId, location:hotel?.name ?? LOCATIONS[locationId] ?? locationId, nearbyParkIds:hotel?.nearbyParkIds ?? (locationId==='boardwalk'?['boardwalk','ep','hs']:locationId==='citywalk'?['citywalk','usf','ioa']:[locationId]), category, price, url, linkLabel:direct?(resort==='disney'?'Menu':'Restaurant website'):'Official dining directory' }
+    return { id:'dining-'+locationId+'-'+normalisePlaceName(name).replace(/ /g,'-'), name, kind:'restaurant' as const, resort, locationId, location:hotel?.name ?? LOCATIONS[locationId] ?? locationId, nearbyParkIds:hotel?.nearbyParkIds ?? (locationId==='boardwalk'?['boardwalk','ep','hs']:locationId==='citywalk'?['citywalk','usf','ioa']:[locationId]), category, price, priceBand: Number(band) || undefined, url, linkLabel:direct?(resort==='disney'?'Menu':'Restaurant website'):'Official dining directory' }
   }))
 }
 export const RESTAURANTS = [...makeRestaurants(disneyDiningRows,'disney'),...makeRestaurants(universalDiningRows,'universal')]
