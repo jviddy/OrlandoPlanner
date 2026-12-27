@@ -43,6 +43,7 @@ onMounted(() => { if (!store.hasTrip) navigateTo('/new', { replace: true }) })
       <template v-if="store.hasTrip">
         <header class="dining-head"><h1>Meals</h1><p>{{ store.displayName }} · {{ store.rangeLabel }}</p><TripNav active="meals" /></header>
         <div class="scroll dining-body">
+          <DiningPlanTracker :read-only="readOnly" />
           <div class="dining-summary">
             <button type="button" :class="{active:filter === 'all'}" @click="filter='all'"><strong>{{ entries.length }}</strong> All meals</button>
             <button type="button" class="dining-summary__warn" :class="{active:filter === 'book'}" @click="filter='book'"><strong>{{ counts.book }}</strong> Book ahead</button>
@@ -64,6 +65,7 @@ onMounted(() => { if (!store.hasTrip) navigateTo('/new', { replace: true }) })
                 <button v-if="!readOnly" type="button" class="meal-row__remove" :aria-label="'Remove '+meal.item.title+' from plan'" @click="removeMeal(group.day.id, meal.item.id)">Remove</button>
                 <button v-if="!readOnly && (meal.status === 'book' || meal.status === 'check')" type="button" @click="markBooked(group.day.id,meal.item.id)">Mark booked</button>
               </div>
+              <MealCreditEditor :day-id="group.day.id" :item="meal.item" :place="meal.place" :read-only="readOnly" />
             </article>
           </section>
         </div>

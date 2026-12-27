@@ -8,6 +8,21 @@ export type ItemKind = 'dining' | 'fixed' | 'idea'
 export type ItemState = 'booked' | 'idea'
 export type ItemAnchor = 'date' | 'plan'
 
+export type DiningPlanType = 'quick-service' | 'table-service' | 'deluxe'
+export interface DiningPlanConfig {
+  type: DiningPlanType
+  /** Nights covered by the Disney package, not necessarily the whole trip. */
+  nights: number
+  /** Guests aged 3 or above included in the package. */
+  guests: number
+}
+export interface DiningCredits {
+  quick: number
+  table: number
+  snack: number
+  redeemed: boolean
+}
+
 export interface DayItem {
   id: string
   title: string
@@ -22,6 +37,8 @@ export interface DayItem {
    * (that mismatch is what raises the "reservation in the wrong park" alert).
    */
   parkId?: string | null
+  /** Total credits allocated to this meal across the participating diners. */
+  diningCredits?: DiningCredits | null
 }
 
 export interface Day {
@@ -132,6 +149,7 @@ export interface TripState {
   days: Day[]
   /** Optional on older trip data; migrated to an empty list. */
   restaurantPreferences?: RestaurantPreference[]
+  diningPlan?: DiningPlanConfig | null
 
   /** User-defined off-park options, added from the quick-assign sheet. */
   customActivities: CustomActivity[]
