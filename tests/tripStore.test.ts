@@ -6,6 +6,16 @@ import { blank14DayTrip } from './fixtures/planningTrips'
 describe('trip assignment history', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
+  it('counts shopping destinations as off-park days, without consuming ticket days', () => {
+    const store = useTripStore()
+    store.$patch(blank14DayTrip())
+    store.setDayActivities(0, 'mall-at-millenia')
+    store.setDayActivities(1, 'mk', 'florida-mall')
+    expect(store.offParkDays).toBe(2)
+    expect(store.disneyDays).toBe(1)
+    expect(store.universalDays).toBe(0)
+  })
+
   it('undoes an immediate day assignment by stable day identity', () => {
     const store = useTripStore()
     store.$patch(blank14DayTrip())

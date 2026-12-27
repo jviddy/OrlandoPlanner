@@ -13,6 +13,7 @@ export type AttractionGroupKey =
   | 'rides'
   | 'indoor'
   | 'nature'
+  | 'shopping'
 
 export type ResortKey = AttractionGroupKey | 'off'
 
@@ -122,6 +123,14 @@ export const RESORTS: Record<ResortKey, Resort> = {
     dot: '#487f54',
     shadow: 'rgba(72,127,84,.34)',
   },
+  shopping: {
+    key: 'shopping',
+    name: 'Shopping',
+    bg: '#247c82',
+    fg: '#ffffff',
+    dot: '#247c82',
+    shadow: 'rgba(36,124,130,.34)',
+  },
   off: {
     key: 'off',
     name: 'Quick choices',
@@ -219,6 +228,19 @@ const ATTRACTION_PARKS: Park[] = attractionManifest.attractions.map((attraction)
   icon: attraction.icon,
 }))
 
+/** Shopping destinations use the planner's existing shopping bag glyph. */
+export const SHOPPING_PLACES: Park[] = [
+  { id: "mall-at-millenia", resort: 'shopping', name: "The Mall at Millenia", short: "Mall at Millenia", glyph: GLYPHS.bag },
+  { id: "florida-mall", resort: 'shopping', name: "The Florida Mall", short: "Florida Mall", glyph: GLYPHS.bag },
+  { id: "pointe-orlando", resort: 'shopping', name: "Pointe Orlando", short: "Pointe Orlando", glyph: GLYPHS.bag },
+  { id: "winter-park-shopping", resort: 'shopping', name: "Winter Park – Park Avenue", short: "Winter Park", glyph: GLYPHS.bag },
+  { id: "vineland-premium-outlets", resort: 'shopping', name: "Orlando Vineland Premium Outlets", short: "Vineland Outlets", glyph: GLYPHS.bag },
+  { id: "international-premium-outlets", resort: 'shopping', name: "Orlando International Premium Outlets", short: "International Outlets", glyph: GLYPHS.bag },
+  { id: "lake-buena-vista-factory-stores", resort: 'shopping', name: "Lake Buena Vista Factory Stores", short: "LBV Factory Stores", glyph: GLYPHS.bag },
+  { id: "the-loop-kissimmee", resort: 'shopping', name: "The Loop – Kissimmee", short: "The Loop", glyph: GLYPHS.bag },
+  { id: "winter-garden-village", resort: 'shopping', name: "Winter Garden Village", short: "Winter Garden Village", glyph: GLYPHS.bag },
+]
+
 export const GENERIC_ACTIVITY_IDS = ['pool', 'shop', 'rest', 'travel'] as const
 
 const GENERIC_ACTIVITIES: Park[] = [
@@ -228,7 +250,7 @@ const GENERIC_ACTIVITIES: Park[] = [
   { id: 'travel', resort: 'off', name: 'Travel day', short: 'Travel', glyph: GLYPHS.plane },
 ]
 
-export const PARKS: Park[] = [...ATTRACTION_PARKS, ...GENERIC_ACTIVITIES]
+export const PARKS: Park[] = [...ATTRACTION_PARKS, ...SHOPPING_PLACES, ...GENERIC_ACTIVITIES]
 
 export const PARK_BY_ID: Record<string, Park> = Object.fromEntries(
   PARKS.map((p) => [p.id, p]),
@@ -254,6 +276,7 @@ const GROUP_ORDER: Array<AttractionGroupKey | 'off'> = [
   'rides',
   'indoor',
   'nature',
+  'shopping',
 ]
 
 /** Groups for the quick-assign accordion, in folder order. */
@@ -262,7 +285,7 @@ export const SHEET_GROUPS: SheetGroup[] = GROUP_ORDER.map((key) => ({
   title: key === 'off' ? 'Rest and off-park' : RESORTS[key].name,
   ids: key === 'off'
     ? [...GENERIC_ACTIVITY_IDS]
-    : ATTRACTION_PARKS.filter((park) => park.resort === key).map((park) => park.id),
+    : PARKS.filter((park) => park.resort === key).map((park) => park.id),
   defaultOpen: key === 'disney' || key === 'universal',
 }))
 

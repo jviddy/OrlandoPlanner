@@ -69,12 +69,11 @@ const MON_FULL = [
 ]
 
 function countResort(days: Day[], resort: ResortKey, custom: CustomActivity[]): number {
-  return days.filter(
-    (d) =>
-      resolvePark(d.parkId, custom)?.resort === resort ||
-      resolvePark(d.secondParkId, custom)?.resort === resort ||
-      resolvePark(d.thirdParkId, custom)?.resort === resort,
-  ).length
+  // The Off-park counter covers all activities outside the two ticket resorts.
+  return days.filter(day => [day.parkId, day.secondParkId, day.thirdParkId].some(id => {
+    const group = resolvePark(id, custom)?.resort
+    return resort === 'off' ? Boolean(group && group !== 'disney' && group !== 'universal') : group === resort
+  })).length
 }
 
 interface Counter {
