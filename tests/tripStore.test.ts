@@ -16,6 +16,29 @@ describe('trip assignment history', () => {
     expect(store.universalDays).toBe(0)
   })
 
+  it('counts mini golf as off-park even on resort grounds and preserves the park ticket count', () => {
+    const store = useTripStore()
+    store.$patch(blank14DayTrip())
+    store.setDayActivities(0, 'fantasia-gardens-mini-golf')
+    store.setDayActivities(1, 'hollywood-drive-in-golf')
+    store.setDayActivities(2, 'mk', 'winter-summerland-mini-golf')
+    expect(store.disneyDays).toBe(1)
+    expect(store.universalDays).toBe(0)
+    expect(store.offParkDays).toBe(3)
+  })
+
+  it('removes a dining location warning when a meal is removed from the day', () => {
+    const store = useTripStore()
+    store.$patch(blank14DayTrip())
+    store.setDayActivities(0, 'travel')
+    store.addItem(0, { id:'meal-to-remove', title:"Cosmic Ray's Starlight Café", time:'12:30', kind:'dining', state:'idea', anchor:'plan', parkId:'mk' })
+    expect(store.wrongParkItems).toHaveLength(1)
+    expect(store.alerts[0]?.title).toBe('Meal location to check')
+    store.removeItem(0, 'meal-to-remove')
+    expect(store.wrongParkItems).toHaveLength(0)
+    expect(store.days[0]?.items).toHaveLength(0)
+  })
+
   it('undoes an immediate day assignment by stable day identity', () => {
     const store = useTripStore()
     store.$patch(blank14DayTrip())

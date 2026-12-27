@@ -14,6 +14,7 @@ export type AttractionGroupKey =
   | 'indoor'
   | 'nature'
   | 'shopping'
+  | 'mini-golf'
 
 export type ResortKey = AttractionGroupKey | 'off'
 
@@ -131,6 +132,14 @@ export const RESORTS: Record<ResortKey, Resort> = {
     dot: '#247c82',
     shadow: 'rgba(36,124,130,.34)',
   },
+  'mini-golf': {
+    key: 'mini-golf',
+    name: 'Mini golf',
+    bg: '#4d925b',
+    fg: '#ffffff',
+    dot: '#4d925b',
+    shadow: 'rgba(77,146,91,.34)',
+  },
   off: {
     key: 'off',
     name: 'Quick choices',
@@ -151,6 +160,8 @@ export interface Park {
   glyph?: string
   /** Supplied attraction SVG, served from public/. */
   icon?: string
+  /** A separately bookable activity, not a park-ticket day. */
+  miniGolf?: boolean
 }
 
 /** Keep the original ids so activities already stored in users' trips survive. */
@@ -241,6 +252,14 @@ export const SHOPPING_PLACES: Park[] = [
   { id: "winter-garden-village", resort: 'shopping', name: "Winter Garden Village", short: "Winter Garden Village", glyph: GLYPHS.bag },
 ]
 
+export const MINI_GOLF_PLACES: Park[] = [
+  { id: 'fantasia-gardens-mini-golf', resort: 'disney', name: 'Fantasia Gardens and Fairways Miniature Golf', short: 'Fantasia Gardens', glyph: GLYPHS.golf, miniGolf: true },
+  { id: 'winter-summerland-mini-golf', resort: 'disney', name: 'Winter Summerland Miniature Golf', short: 'Winter Summerland', glyph: GLYPHS.golf, miniGolf: true },
+  { id: 'hollywood-drive-in-golf', resort: 'universal', name: 'Hollywood Drive-In Mini Golf', short: 'Hollywood Drive-In Golf', glyph: GLYPHS.golf, miniGolf: true },
+  { id: 'pirates-cove-mini-golf', resort: 'mini-golf', name: "Pirate's Cove Adventure Mini Golf (International Drive)", short: "Pirate's Cove", glyph: GLYPHS.golf, miniGolf: true },
+  { id: 'congo-river-mini-golf', resort: 'mini-golf', name: 'Congo River Mini Golf (International Drive)', short: 'Congo River Golf', glyph: GLYPHS.golf, miniGolf: true },
+]
+
 export const GENERIC_ACTIVITY_IDS = ['pool', 'shop', 'rest', 'travel'] as const
 
 const GENERIC_ACTIVITIES: Park[] = [
@@ -250,7 +269,7 @@ const GENERIC_ACTIVITIES: Park[] = [
   { id: 'travel', resort: 'off', name: 'Travel day', short: 'Travel', glyph: GLYPHS.plane },
 ]
 
-export const PARKS: Park[] = [...ATTRACTION_PARKS, ...SHOPPING_PLACES, ...GENERIC_ACTIVITIES]
+export const PARKS: Park[] = [...ATTRACTION_PARKS, ...SHOPPING_PLACES, ...MINI_GOLF_PLACES, ...GENERIC_ACTIVITIES]
 
 export const PARK_BY_ID: Record<string, Park> = Object.fromEntries(
   PARKS.map((p) => [p.id, p]),
@@ -277,6 +296,7 @@ const GROUP_ORDER: Array<AttractionGroupKey | 'off'> = [
   'indoor',
   'nature',
   'shopping',
+  'mini-golf',
 ]
 
 /** Groups for the quick-assign accordion, in folder order. */

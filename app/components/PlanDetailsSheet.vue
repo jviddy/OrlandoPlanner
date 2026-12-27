@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { parkName } from '~/data/parks'
+import { parkName, PARK_BY_ID } from '~/data/parks'
 import { formatRoute } from '~/data/airports'
 import { parseISO, useDates } from '~/composables/useDates'
 import type { DayItem, ItemKind } from '~/types/trip'
@@ -37,7 +37,7 @@ const warnings = computed(() => {
       })
     }
   }
-  if (day.value.secondParkId && !store.parkHopper) {
+  if ([day.value.parkId, day.value.secondParkId, day.value.thirdParkId].filter(id => id && !PARK_BY_ID[id]?.miniGolf).length > 1 && !store.parkHopper) {
     list.push({ id: 'hopper', text: 'This day uses two parks, but the trip is not marked as park hopper.', action: 'settings' })
   }
   if (day.value.parkId === 'travel' && fixedItems.value.length) {

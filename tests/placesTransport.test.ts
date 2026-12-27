@@ -18,6 +18,17 @@ describe('places',()=>{
     const results=suggestPlaces('restaurant','',['pool'],["Disney's Contemporary Resort"])
     expect(results[0]?.locationId).toBe('contemporary')
   })
+  it('puts the planned resort before the other resort, including on travel days', () => {
+    for (const [park, expected] of [['mk', 'disney'], ['usf', 'universal']] as const) {
+      const rows = suggestPlaces('restaurant', '', [park], [], 1000)
+      const firstOther = rows.findIndex(p => p.resort !== expected)
+      expect(firstOther).toBeGreaterThan(0)
+      expect(rows.slice(firstOther).every(p => p.resort !== expected)).toBe(true)
+    }
+    expect(suggestPlaces('restaurant', '', ['travel'], ['Carribean Beach resort'], 12).every(p => p.resort === 'disney')).toBe(true)
+    expect(suggestPlaces('restaurant', '', ['travel'], [], 12, { disney: 9, universal: 0 }).every(p => p.resort === 'disney')).toBe(true)
+    expect(suggestPlaces('restaurant', '', ['mk'], ['Universal’s Aventura Hotel'], 12).every(p => p.resort === 'disney')).toBe(true)
+  })
   it('searches accent and punctuation variants, allows custom values, and assigns actual parks only',()=>{
     expect(findPlace('restaurant','Satuli Canteen')?.locationId).toBe('ak')
     expect(findPlace('hotel','Pop Century')?.id).toBe('pop-century')

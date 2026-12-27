@@ -14,6 +14,18 @@ describe('meal suggestions', () => {
     const results = recommendMeals({ ...defaults, period: 'breakfast' }, ['rest'], ["Disney's Pop Century Resort"])
     expect(results[0]?.place.locationId).toBe('pop-century')
   })
+  it('prioritises the planned resort even with broad search', () => {
+    const rows = recommendMeals({ ...defaults, nearbyOnly: false }, ['mk'])
+    const firstOther = rows.findIndex(row => row.place.resort === 'universal')
+    expect(firstOther).toBeGreaterThan(0)
+    expect(rows.slice(firstOther).every(row => row.place.resort === 'universal')).toBe(true)
+    const travel = recommendMeals(defaults, ['travel'], ['Carribean Beach resort'])
+    expect(travel.length).toBeGreaterThan(0)
+    expect(travel.every(row => row.place.resort === 'disney')).toBe(true)
+    const fallback = recommendMeals(defaults, ['travel'], [], [], { disney: 9, universal: 0 })
+    expect(fallback.length).toBeGreaterThan(0)
+    expect(fallback.every(row => row.place.resort === 'disney')).toBe(true)
+  })
   it('filters quick service and indicative price tiers', () => {
     const results = recommendMeals({ ...defaults, style: 'quick', budget: 'value' }, ['ak'])
     expect(results.length).toBeGreaterThan(0)

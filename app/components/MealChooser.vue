@@ -17,7 +17,7 @@ const nearbyOnly = ref(true)
 const limit = ref(4)
 const suggestions = computed(() => recommendMeals({
   period: period.value, style: style.value, budget: budget.value, nearbyOnly: nearbyOnly.value,
-}, props.parkIds, props.stayNames, store.restaurantPreferences ?? []))
+}, props.parkIds, props.stayNames, store.restaurantPreferences ?? [], store.ticketDays))
 watch(period, value => { if (value === 'snack' && style.value === 'character') style.value = 'any' })
 watch([period, style, budget, nearbyOnly], () => { limit.value = 4 })
 </script>
