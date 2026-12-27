@@ -8,6 +8,8 @@ import {
   SHEET_GROUPS,
   resolvePark,
 } from '~/data/parks'
+import { initialActivityGroups } from '~/utils/activityGroups'
+import type { ResortKey } from '~/data/parks'
 import { parseISO, useDates } from '~/composables/useDates'
 import { useCrowdPredictions } from '~/composables/useCrowdPredictions'
 
@@ -103,16 +105,10 @@ function syncSelectionFromDay() {
 }
 
 function resetOpenGroups() {
-  const next = new Set(
-    SHEET_GROUPS.filter((group) => group.defaultOpen).map((group) => group.key),
-  )
-  // If this day already uses an activity from a normally collapsed group,
-  // reveal it when reopening the picker so its selected state is not hidden.
-  for (const id of selection.value) {
-    const selectedGroup = SHEET_GROUPS.find((group) => group.ids.includes(id))
-    if (selectedGroup) next.add(selectedGroup.key)
-  }
-  openGroups.value = next
+  const selectedGroups = selection.value
+    .map(id => resolvePark(id, store.customActivities)?.resort)
+    .filter((group): group is ResortKey => Boolean(group))
+  openGroups.value = initialActivityGroups(store.ticketDays, selectedGroups)
 }
 
 function toggleGroup(key: string) {
