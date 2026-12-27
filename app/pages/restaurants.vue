@@ -2,7 +2,7 @@
 import { RESTAURANTS, findPlace, restaurantParkId, type Place } from '~/data/places'
 import { parkName } from '~/data/parks'
 import { parseISO, useDates } from '~/composables/useDates'
-import { restaurantWishlist, PRIORITY_LABELS, type RestaurantSort } from '~/data/diningPlanner'
+import { restaurantWishlist, restaurantLocationGroups, PRIORITY_LABELS, type RestaurantSort } from '~/data/diningPlanner'
 import type { RestaurantPriority } from '~/types/trip'
 import { useServerTrip } from '~/composables/useServerTrip'
 useHead({ title: 'Restaurant wishlist · Orlando Planner' })
@@ -61,7 +61,7 @@ function quickAddMeal(place: Place) {
   addedMeal.value = { placeId: place.id, dayId: day.id, label: dowDayMon(parseISO(day.date)) }
   closeQuickAdd()
 }
-const locations = computed(() => [...new Map(RESTAURANTS.filter(p => !resort.value || p.resort === resort.value).map(p => [p.locationId,p.location])).entries()].sort((a,b) => a[1].localeCompare(b[1])))
+const locationGroups = computed(() => restaurantLocationGroups(resort.value))
 watch(resort, () => { location.value = '' })
 watch([query, category, resort, location, price, selectedOnly, sort], () => { limit.value = 30 })
 const preferences = computed(() => store.restaurantPreferences ?? [])
@@ -91,7 +91,7 @@ onMounted(() => { if (!store.hasTrip) navigateTo('/new', { replace: true }) })
               <input v-model="query" class="input wishlist-search__input" placeholder="Type to filter restaurants..." aria-label="Type to filter restaurants by name or location" type="search" />
             </label>
             <label class="field"><span>Resort</span><select v-model="resort" class="input input--sm"><option value="">All resorts</option><option value="disney">Disney</option><option value="universal">Universal</option></select></label>
-            <label class="field"><span>Location</span><select v-model="location" class="input input--sm"><option value="">All locations</option><option v-for="[id,name] in locations" :key="id" :value="id">{{ name }}</option></select></label>
+            <label class="field"><span>Location</span><select v-model="location" class="input input--sm"><option value="">All locations</option><optgroup v-for="group in locationGroups" :key="group.label" :label="group.label"><option v-for="option in group.options" :key="option.id" :value="option.id">{{ option.name }}</option></optgroup></select></label>
             <label class="field"><span>Dining type</span><select v-model="category" class="input input--sm"><option value="">All types</option><option>Quick service</option><option>Table service</option><option>Lounge / snacks</option></select></label>
             <label class="field"><span>Price per adult (USD)</span><select v-model="price" class="input input--sm"><option value="">Any price</option><option value="1">$ · up to $15</option><option value="2">$$ · $15–35</option><option value="3">$$$ · $35–60</option><option value="4">$$$$ · $60+</option></select></label>
             <label class="field"><span>Sort by</span><select v-model="sort" class="input input--sm"><option value="priority">My priority</option><option value="name">Name</option><option value="category">Dining type</option><option value="location">Location</option><option value="cost">Cost (low to high)</option></select></label>
