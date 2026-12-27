@@ -16,11 +16,12 @@ const SENSITIVE_ROOT_KEYS: readonly string[] = [
   'confirmationNumber',
   'bookingPhone',
   'partySize',
+  'diningPlan', // includes eligible party size
 ]
 
 /** Day-item-level fields to redact for low-privilege viewers. */
 const SENSITIVE_ITEM_KEYS: readonly string[] = [
-  // 'confirmationNumber', 'bookingPhone',
+  'diningCredits', // party-level meal allocations
 ]
 
 type RedactTarget = 'owner' | 'agent' | 'editor' | 'viewer' | 'capability-edit' | 'capability-view' | 'unlisted'

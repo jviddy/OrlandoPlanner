@@ -48,6 +48,16 @@ describe('tripRedaction', () => {
     expect(result).toHaveProperty('name', 'My Trip')
   })
 
+  it('keeps party-size-related dining plan and credit details private for viewers', () => {
+    const meal = { ...samplePayload.days[0]!.items[0], diningCredits: { quick: 4, table: 0, snack: 0, redeemed: false } }
+    const payload = { ...samplePayload, diningPlan: { type: 'table-service', nights: 7, guests: 4 }, days: [{ ...samplePayload.days[0]!, items: [meal] }] }
+    const redacted = redactTripPayload(payload, 'viewer')
+    expect(redacted).not.toHaveProperty('diningPlan')
+    expect(redacted).toHaveProperty('days.0.items.0.title', 'Dinner')
+    expect(redacted).not.toHaveProperty('days.0.items.0.diningCredits')
+    expect(redactTripPayload(payload, 'editor')).toBe(payload)
+  })
+
   it('maps membership roles to redaction targets', () => {
     expect(redactionTarget('owner')).toBe('owner')
     expect(redactionTarget('editor')).toBe('editor')
