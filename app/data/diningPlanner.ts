@@ -17,8 +17,8 @@ export function plannedMeals(days: readonly Day[]) {
   })).sort((a, b) => a.day.date.localeCompare(b.day.date) ||
     (a.item.time || '99:99').localeCompare(b.item.time || '99:99'))
 }
-export const PRIORITY_LABELS: Record<RestaurantPriority, string> = { must: 'Must visit', want: 'Would like to visit', maybe: 'Maybe' }
-const PRIORITY_RANK: Record<RestaurantPriority, number> = { must: 0, want: 1, maybe: 2 }
+export const PRIORITY_LABELS: Record<RestaurantPriority, string> = { must: 'Must visit', want: 'Would like to visit', maybe: 'Maybe', saved: 'Saved · no priority' }
+const PRIORITY_RANK: Record<RestaurantPriority, number> = { must: 0, want: 1, maybe: 2, saved: 3 }
 export type RestaurantSort = 'priority' | 'name' | 'category' | 'location' | 'cost'
 export interface RestaurantFilters { query: string; category: string; resort: string; location: string; price: string; selectedOnly: boolean; sort: RestaurantSort }
 export function restaurantWishlist(preferences: readonly RestaurantPreference[], filters: RestaurantFilters, catalogue: Place[] = RESTAURANTS) {
@@ -32,7 +32,7 @@ export function restaurantWishlist(preferences: readonly RestaurantPreference[],
       (!filters.price || String(place.priceBand) === filters.price) &&
       terms.every(term => normalisePlaceName([place.name, place.location, ...(place.aliases ?? [])].join(' ')).includes(term)))
     .sort((a, b) => {
-      const compare = filters.sort === 'priority' ? (a.priority ? PRIORITY_RANK[a.priority] : 3) - (b.priority ? PRIORITY_RANK[b.priority] : 3)
+      const compare = filters.sort === 'priority' ? (a.priority ? PRIORITY_RANK[a.priority] : 4) - (b.priority ? PRIORITY_RANK[b.priority] : 4)
         : filters.sort === 'category' ? a.place.category.localeCompare(b.place.category)
         : filters.sort === 'location' ? a.place.location.localeCompare(b.place.location)
         : filters.sort === 'cost' ? (a.place.priceBand ?? 9) - (b.place.priceBand ?? 9) : 0

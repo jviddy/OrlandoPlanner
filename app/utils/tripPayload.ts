@@ -161,7 +161,7 @@ function parseRestaurantPreferences(value: unknown): RestaurantPreference[] {
     if (seen.has(placeId)) fail(path + '.placeId', 'must be unique')
     seen.add(placeId)
     const priority = entry.priority
-    if (priority !== 'must' && priority !== 'want' && priority !== 'maybe') fail(path + '.priority', 'is unsupported')
+    if (priority !== 'must' && priority !== 'want' && priority !== 'maybe' && priority !== 'saved') fail(path + '.priority', 'is unsupported')
     return { placeId, priority }
   })
 }

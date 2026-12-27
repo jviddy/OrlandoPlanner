@@ -18,7 +18,7 @@ describe('persisted trip payload', () => {
 
   it('preserves wishlist preferences and accepts older payloads without them', () => {
     const snapshot = snapshotTrip(blank14DayTrip())
-    snapshot.restaurantPreferences = [{placeId:'dining-mk-example',priority:'must'}]
+    snapshot.restaurantPreferences = [{placeId:'dining-mk-example',priority:'must'}, {placeId:'dining-ep-example',priority:'saved'}]
     expect(parsePersistedTripPayload(snapshot).restaurantPreferences).toEqual(snapshot.restaurantPreferences)
     const {restaurantPreferences, ...legacy} = snapshot
     expect(parsePersistedTripPayload(legacy).restaurantPreferences).toEqual([])
