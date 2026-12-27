@@ -14,7 +14,7 @@ import {
   toISO,
   todayUTC,
 } from '~/composables/useDates'
-import type { Day, DayItem, TripState } from '~/types/trip'
+import type { Day, DayItem, TripState, RestaurantPriority } from '~/types/trip'
 import {
   createStableId,
   refitDaysWithRecovery,
@@ -52,6 +52,7 @@ function blankState(): TripState {
     bookingPhone: '',
     partySize: null,
     days: [],
+    restaurantPreferences: [],
     customActivities: [],
     recovery: { removedDays: [], updatedAt: '' },
     selectedDay: null,
@@ -68,12 +69,11 @@ const MON_FULL = [
 ]
 
 function countResort(days: Day[], resort: ResortKey, custom: CustomActivity[]): number {
-  return days.filter(
-    (d) =>
-      resolvePark(d.parkId, custom)?.resort === resort ||
-      resolvePark(d.secondParkId, custom)?.resort === resort ||
-      resolvePark(d.thirdParkId, custom)?.resort === resort,
-  ).length
+  // The Off-park counter covers all activities outside the two ticket resorts.
+  return days.filter(day => [day.parkId, day.secondParkId, day.thirdParkId].some(id => {
+    const group = resolvePark(id, custom)?.resort
+    return resort === 'off' ? Boolean(group && group !== 'disney' && group !== 'universal') : group === resort
+  })).length
 }
 
 interface Counter {
@@ -562,6 +562,12 @@ export const useTripStore = defineStore('orlando-trip', {
         { id, resort: 'off', name: label, short: label, glyph },
       ]
       return id
+    },
+
+    setRestaurantPriority(placeId: string, priority: RestaurantPriority | null) {
+      const preferences = this.restaurantPreferences ?? []
+      const old = preferences.filter(p => p.placeId !== placeId)
+      this.restaurantPreferences = priority ? [...old, { placeId, priority }] : old
     },
 
     setDayNote(index: number, note: string) {

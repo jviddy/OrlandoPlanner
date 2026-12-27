@@ -98,7 +98,7 @@ export default defineNuxtConfig({
     },
     prerender: {
       crawlLinks: true,
-      routes: ['/', '/new', '/templates', '/edit', '/day', '/plan', '/crowds', '/when-to-go'],
+      routes: ['/', '/new', '/templates', '/edit', '/day', '/plan', '/crowds', '/when-to-go', '/transport'],
     },
   },
 

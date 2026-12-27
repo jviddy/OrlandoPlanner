@@ -58,7 +58,7 @@ onMounted(() => void ensureCrowdsLoaded())
     </section>
 
     <div v-if="hotels.length || flights.length" class="plan-card__anchors">
-      <p v-for="hotel in hotels" :key="hotel"><AppIcon name="bed" :size="14" /> {{ hotel }}</p>
+      <div v-for="hotel in hotels" :key="hotel" class="plan-card__hotel"><AppIcon name="bed" :size="14" /><SavedPlace :name="hotel" kind="hotel" /></div>
       <p v-for="flight in flights" :key="flight.id"><AppIcon name="plane" :size="14" /> {{ formatRoute(flight.fromCode, flight.toCode) || flight.route || 'Flight' }}<span v-if="flight.departTime"> · {{ time12(flight.departTime) }}</span></p>
     </div>
 
@@ -68,11 +68,14 @@ onMounted(() => void ensureCrowdsLoaded())
       <span class="group-label">Bookings & ideas</span>
       <p v-if="!day.items.length" class="plan-card__empty">Nothing added yet</p>
       <div v-for="item in day.items" :key="item.id" class="plan-card__item">
-        <time>{{ item.time ? time12(item.time) : 'Any time' }}</time><span>{{ item.title }}</span><small v-if="item.anchor === 'date'">Fixed</small>
+        <time>{{ item.time ? time12(item.time) : 'Any time' }}</time><SavedPlace v-if="item.kind === 'dining'" :name="item.title" kind="restaurant" /><span v-else>{{ item.title }}</span><small v-if="item.anchor === 'date'">Fixed</small>
       </div>
     </section>
 
-    <p v-if="day.note" class="plan-card__note">{{ day.note }}</p>
+    <section v-if="day.note.trim() || !readOnly" class="plan-card__notes">
+      <div class="plan-card__notes-head"><span class="group-label">Day notes</span><DayNotes :day-id="day.id" :read-only="readOnly" /></div>
+      <p v-if="day.note.trim()" class="plan-card__note">{{ day.note }}</p>
+    </section>
     <div v-if="!readOnly" class="plan-card__actions">
       <button type="button" @click.stop="emit('addMeal')">+ Meal</button>
       <button type="button" @click.stop="emit('addBooking')">+ Booking</button>
@@ -96,6 +99,8 @@ onMounted(() => void ensureCrowdsLoaded())
 .plan-card__activity button { color:var(--c-navy); font-size:12px; font-weight:700; }
 .plan-card__crowd { grid-column:1 / -1; justify-self:start; margin-top:4px; padding:5px 8px; border-radius:8px; background:var(--crowd-bg, #f5f4ef); color:var(--text-muted); font-size:10.5px; font-weight:700; }
 .plan-card__anchors { display:flex; flex-direction:column; gap:7px; padding-bottom:13px; border-bottom:1px solid var(--warm-rule); }
+.plan-card__hotel { display:flex; align-items:flex-start; gap:7px; color:var(--text-muted); font-size:12px; }
+.plan-card__hotel > svg { flex:none; margin-top:2px; }
 .plan-card__anchors p { display:flex; align-items:center; gap:7px; color:var(--text-muted); font-size:12px; }
 .plan-card__warning { display:flex; align-items:center; gap:7px; padding:9px 10px; border-radius:var(--r-alert); background:var(--warn-bg); color:var(--warn-ink); font-size:12px; font-weight:700; }
 .plan-card__details { display:flex; flex-direction:column; gap:7px; }
@@ -104,7 +109,9 @@ onMounted(() => void ensureCrowdsLoaded())
 .plan-card__item time { color:var(--text-faint); font-size:11px; }
 .plan-card__item span { color:var(--text); font-weight:600; }
 .plan-card__item small { padding:3px 6px; border-radius:var(--r-pill); background:#eef0f3; color:var(--text-faint); font-size:9px; font-weight:700; text-transform:uppercase; }
-.plan-card__note { padding:10px 12px; border-left:3px solid var(--warm-border); color:var(--text-muted); font-size:12px; line-height:1.45; }
+.plan-card__notes-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.plan-card__note { display:none; padding:10px 12px; border-left:3px solid var(--warm-border); color:var(--text-muted); font-size:12px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media (min-width:760px) { .plan-card__note { display:block; } }
 .plan-card__actions { display:grid; grid-template-columns:auto auto auto minmax(0, 1fr); gap:6px; margin-top:auto; padding-top:13px; border-top:1px solid var(--warm-rule); }
 .plan-card__actions button { padding:8px; border-radius:9px; background:#f2f4f9; color:var(--c-navy); font-size:11px; font-weight:800; }
 .plan-card__actions .plan-card__open { display:flex; align-items:center; justify-content:space-between; background:var(--c-navy); color:#fff; }

@@ -97,7 +97,7 @@ function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') requestClose()
   if (event.key !== 'Tab') return
   const panel = document.querySelector<HTMLElement>('.detail-panel')
-  const focusable = panel ? [...panel.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]')] : []
+  const focusable = panel ? [...panel.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], summary, [tabindex="0"]')] : []
   if (!focusable.length) return
   const first = focusable[0]!
   const last = focusable.at(-1)!
@@ -108,7 +108,7 @@ onMounted(() => {
   previousFocus = document.activeElement as HTMLElement | null
   begin(props.initialAction)
   window.addEventListener('keydown', onKeydown)
-  nextTick(() => document.querySelector<HTMLElement>('.detail-head > button')?.focus())
+  nextTick(() => { if (props.initialAction !== 'meal') document.querySelector<HTMLElement>('.detail-head > button')?.focus() })
 })
 onBeforeUnmount(() => { window.removeEventListener('keydown', onKeydown); nextTick(() => previousFocus?.focus()) })
 </script>
@@ -129,7 +129,7 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKeydown); nextTi
         </section>
 
         <div v-if="hotels.length || flights.length" class="detail-anchors">
-          <p v-for="hotel in hotels" :key="hotel"><AppIcon name="bed" :size="14" /> {{ hotel }}</p>
+          <div v-for="hotel in hotels" :key="hotel" class="detail-hotel"><AppIcon name="bed" :size="14" /><SavedPlace :name="hotel" kind="hotel" /></div>
           <p v-for="flight in flights" :key="flight.id"><AppIcon name="plane" :size="14" /> {{ formatRoute(flight.fromCode, flight.toCode) || flight.route || 'Flight' }}<span v-if="flight.departTime"> · {{ time12(flight.departTime) }}</span></p>
         </div>
 
@@ -146,12 +146,12 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKeydown); nextTi
           </div>
           <div class="detail-list">
             <template v-for="item in fixedItems" :key="item.id">
-              <ItemForm v-if="editingId === item.id" :kind="item.kind" :item="item" :day-park-id="day.parkId" :day-second-park-id="day.secondParkId" :day-third-park-id="day.thirdParkId" @save="(value) => saveEdit(item.id, value)" @cancel="editingId = null" @remove="removeItem(item.id)" />
+              <ItemForm v-if="editingId === item.id" :kind="item.kind" :item="item" :day-park-id="day.parkId" :day-second-park-id="day.secondParkId" :day-third-park-id="day.thirdParkId" :stay-names="hotels" @save="(value) => saveEdit(item.id, value)" @cancel="editingId = null" @remove="removeItem(item.id)" />
               <DayItemRow v-else :item="item" :day-park-id="day.parkId" :day-second-park-id="day.secondParkId" :day-third-park-id="day.thirdParkId" @edit="editingId = item.id" />
             </template>
             <p v-if="!fixedItems.length && adding !== 'fixed' && adding !== 'dining'" class="detail-empty">No date-fixed bookings.</p>
-            <ItemForm v-if="adding === 'dining'" kind="dining" :day-park-id="day.parkId" :day-second-park-id="day.secondParkId" :day-third-park-id="day.thirdParkId" @save="saveNew" @cancel="adding = null" @remove="adding = null" />
-            <ItemForm v-if="adding === 'fixed'" kind="fixed" :day-park-id="day.parkId" :day-second-park-id="day.secondParkId" :day-third-park-id="day.thirdParkId" @save="saveNew" @cancel="adding = null" @remove="adding = null" />
+            <ItemForm v-if="adding === 'dining'" kind="dining" :day-park-id="day.parkId" :day-second-park-id="day.secondParkId" :day-third-park-id="day.thirdParkId" :stay-names="hotels" @save="saveNew" @cancel="adding = null" @remove="adding = null" />
+            <ItemForm v-if="adding === 'fixed'" kind="fixed" :day-park-id="day.parkId" :day-second-park-id="day.secondParkId" :day-third-park-id="day.thirdParkId" :stay-names="hotels" @save="saveNew" @cancel="adding = null" @remove="adding = null" />
           </div>
         </section>
 
@@ -159,11 +159,11 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKeydown); nextTi
           <div class="detail-group__head"><div><span class="group-label">Movable ideas</span><p>These travel with this day plan.</p></div><button type="button" @click="adding = 'idea'">+ Add idea</button></div>
           <div class="detail-list">
             <template v-for="item in movableItems" :key="item.id">
-              <ItemForm v-if="editingId === item.id" :kind="item.kind" :item="item" :day-park-id="day.parkId" :day-second-park-id="day.secondParkId" :day-third-park-id="day.thirdParkId" @save="(value) => saveEdit(item.id, value)" @cancel="editingId = null" @remove="removeItem(item.id)" />
+              <ItemForm v-if="editingId === item.id" :kind="item.kind" :item="item" :day-park-id="day.parkId" :day-second-park-id="day.secondParkId" :day-third-park-id="day.thirdParkId" :stay-names="hotels" @save="(value) => saveEdit(item.id, value)" @cancel="editingId = null" @remove="removeItem(item.id)" />
               <DayItemRow v-else :item="item" :day-park-id="day.parkId" :day-second-park-id="day.secondParkId" :day-third-park-id="day.thirdParkId" @edit="editingId = item.id" />
             </template>
             <p v-if="!movableItems.length && adding !== 'idea'" class="detail-empty">No movable ideas yet.</p>
-            <ItemForm v-if="adding === 'idea'" kind="idea" :day-park-id="day.parkId" :day-second-park-id="day.secondParkId" :day-third-park-id="day.thirdParkId" @save="saveNew" @cancel="adding = null" @remove="adding = null" />
+            <ItemForm v-if="adding === 'idea'" kind="idea" :day-park-id="day.parkId" :day-second-park-id="day.secondParkId" :day-third-park-id="day.thirdParkId" :stay-names="hotels" @save="saveNew" @cancel="adding = null" @remove="adding = null" />
           </div>
         </section>
 
@@ -195,6 +195,8 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKeydown); nextTi
 .detail-plan strong { display:block; margin-top:3px; color:var(--text); font-size:14px; }
 .detail-plan button,.detail-group__actions button,.detail-group__head > button { flex:none; color:var(--c-navy); font-size:11px; font-weight:800; }
 .detail-anchors { display:flex; flex-direction:column; gap:7px; margin-top:12px; padding:11px 12px; border:1px solid var(--warm-border); border-radius:12px; }
+.detail-hotel { display:flex; align-items:flex-start; gap:7px; color:var(--text-muted); font-size:12px; }
+.detail-hotel > svg { flex:none; margin-top:2px; }
 .detail-anchors p { display:flex; align-items:center; gap:7px; color:var(--text-muted); font-size:12px; }
 .detail-warning { display:grid; grid-template-columns:auto 1fr auto; align-items:start; gap:8px; margin-top:10px; padding:10px; border:1px solid var(--warn-border); border-radius:12px; background:var(--warn-bg); color:var(--warn-ink); }
 .detail-warning span { color:var(--warn-body); font-size:11px; line-height:1.4; }

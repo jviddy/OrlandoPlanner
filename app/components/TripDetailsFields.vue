@@ -254,16 +254,10 @@ function splitStayEvenly() {
         </button>
         <div v-if="open.stay" class="disc__body">
           <div v-for="(_, i) in Math.max(1, model.hotels.length)" :key="i" class="stay">
-            <label class="drow">
+            <div class="drow">
               <span>Hotel {{ i + 1 }}</span>
-              <input
-                class="input input--sm"
-                type="text"
-                placeholder="Hotel name"
-                :value="model.hotels[i]?.name ?? ''"
-                @input="setHotel(i, ($event.target as HTMLInputElement).value)"
-              />
-            </label>
+              <PlacePicker kind="hotel" :model-value="model.hotels[i]?.name ?? ''" placeholder="Search Disney, Universal or enter your own" :label="'Hotel '+(i+1)" @update:model-value="setHotel(i, $event)" />
+            </div>
             <div v-if="!datesValid" class="stay__dates-hint">Set your trip dates to add stay dates</div>
             <div v-else-if="namedHotelCount === 1" class="stay__dates-hint">
               Covers your whole trip

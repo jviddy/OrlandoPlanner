@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { restaurantParkId, findPlace } from '~/data/places'
+import type { Place } from '~/data/places'
+import { MEAL_TIMES, periodFromTime } from '~/data/mealRecommendations'
+import type { MealPeriod } from '~/data/mealRecommendations'
 import { PARKS } from '~/data/parks'
 import type { DayItem, ItemKind } from '~/types/trip'
 
@@ -10,6 +14,7 @@ const props = defineProps<{
   dayParkId: string | null
   daySecondParkId?: string | null
   dayThirdParkId?: string | null
+  stayNames?: string[]
 }>()
 
 const emit = defineEmits<{
@@ -34,6 +39,7 @@ const placeholder = computed(() =>
       : 'e.g. Rise of the Resistance LL, Wild Africa Trek',
 )
 
+const showMealChooser = ref(false)
 const canSave = computed(() => title.value.trim().length > 0)
 
 const MEAL_PRESETS = [
@@ -42,31 +48,45 @@ const MEAL_PRESETS = [
   { label: 'Dinner', time: '18:00' },
 ]
 
+const matchedRestaurant=computed(()=>props.kind==='dining'?findPlace('restaurant',title.value):undefined)
+function changeTitle(value:string) { if(matchedRestaurant.value && matchedRestaurant.value.name!==value) otherPark.value='';title.value=value }
+function chooseRestaurant(place:Place) {
+  otherPark.value=restaurantParkId(place) ?? ''
+}
+function applySuggestion(place: Place, period: MealPeriod) {
+  changeTitle(place.name)
+  chooseRestaurant(place)
+  if (!time.value || periodFromTime(time.value) !== period) time.value = MEAL_TIMES[period]
+  showMealChooser.value = false
+}
 function submit() {
   if (!canSave.value) return
   emit('save', {
-    title: title.value.trim(),
+    title: matchedRestaurant.value?.name ?? title.value.trim(),
     time: time.value,
     kind: props.kind,
     state: state.value,
     anchor: props.kind === 'fixed' || state.value === 'booked' ? 'date' : 'plan',
-    parkId: otherPark.value || null,
+    parkId: matchedRestaurant.value ? restaurantParkId(matchedRestaurant.value) : otherPark.value || null,
   })
 }
 </script>
 
 <template>
   <form class="iform" @submit.prevent="submit">
-    <label class="field">
+    <div class="field">
       <span>{{ kind === 'dining' ? 'What & where' : 'What' }}</span>
+      <PlacePicker v-if="kind === 'dining'" :model-value="title" @update:model-value="changeTitle" kind="restaurant" :placeholder="placeholder" :park-ids="[dayParkId, daySecondParkId, dayThirdParkId]" :stay-names="stayNames" autofocus @choose="chooseRestaurant" />
       <input
+        v-else
         v-model="title"
         class="input input--sm"
         type="text"
         :placeholder="placeholder"
         autofocus
+        aria-label="What"
       />
-    </label>
+    </div>
 
     <div v-if="kind === 'dining'" class="iform__presets">
       <button
@@ -80,6 +100,13 @@ function submit() {
         {{ p.label }}
       </button>
     </div>
+
+    <template v-if="kind === 'dining'">
+      <button type="button" class="iform__suggest" :aria-expanded="showMealChooser" @click="showMealChooser = !showMealChooser">
+        {{ showMealChooser ? 'Hide suggestions' : 'Help me choose a restaurant' }}
+      </button>
+      <MealChooser v-if="showMealChooser" :initial-period="periodFromTime(time)" :park-ids="[dayParkId, daySecondParkId, dayThirdParkId]" :stay-names="stayNames" @choose="applySuggestion" />
+    </template>
 
     <div class="iform__row">
       <label class="field">
@@ -95,15 +122,14 @@ function submit() {
       </label>
     </div>
 
-    <label class="field">
-      <span>Belongs to another park (optional)</span>
+    <label v-if="!matchedRestaurant" class="field">
+      <span>Park or activity (optional)</span>
       <select v-model="otherPark" class="input input--sm">
         <option value="">Same as this day</option>
         <option
           v-for="p in otherParkOptions"
           :key="p.id"
           :value="p.id"
-          :disabled="p.id === dayParkId || p.id === daySecondParkId || p.id === dayThirdParkId"
         >
           {{ p.name }}
         </option>
@@ -157,6 +183,16 @@ function submit() {
   background: var(--tile-selected);
   color: var(--c-navy);
   border-color: var(--c-navy);
+}
+.iform__suggest {
+  padding: 10px 12px;
+  border: 1px solid var(--c-navy);
+  border-radius: var(--r-sheet-tile);
+  color: var(--c-navy);
+  background: #fff;
+  font-weight: 600;
+  font-size: 13px;
+  text-align: left;
 }
 .iform__row {
   /* Stacked by default — a native time input's own intrinsic minimum

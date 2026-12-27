@@ -1,5 +1,5 @@
 import type { CustomActivity } from '~/data/parks'
-import type { Day, DayItem, Flight, Stay } from '~/types/trip'
+import type { Day, DayItem, Flight, Stay, RestaurantPreference } from '~/types/trip'
 import { migratePersistedTrip, TRIP_SCHEMA_VERSION } from '~/utils/tripSchema'
 
 export type PersistedTripPayload = ReturnType<typeof migratePersistedTrip>
@@ -8,7 +8,7 @@ const ROOT_KEYS = [
   'version', 'tripId', 'created', 'setupMode', 'seedStrategy', 'name',
   'startDate', 'endDate', 'weekStart', 'hotels', 'ticketDays', 'parkHopper',
   'flights', 'carHire', 'confirmationNumber', 'bookingPhone', 'partySize',
-  'days', 'customActivities', 'recovery',
+  'days', 'customActivities', 'recovery', 'restaurantPreferences',
 ] as const
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -150,6 +150,22 @@ function parseCustomActivity(value: unknown, path: string, used: Set<string>): C
   }
 }
 
+function parseRestaurantPreferences(value: unknown): RestaurantPreference[] {
+  if (value === undefined) return [] // older clients and existing trips
+  const seen = new Set<string>()
+  return array(value, 'trip.restaurantPreferences', 500).map((value, index) => {
+    const path = 'trip.restaurantPreferences[' + index + ']'
+    const entry = record(value, path)
+    exactKeys(entry, ['placeId', 'priority'], path)
+    const placeId = string(entry.placeId, path + '.placeId', 160, false)
+    if (seen.has(placeId)) fail(path + '.placeId', 'must be unique')
+    seen.add(placeId)
+    const priority = entry.priority
+    if (priority !== 'must' && priority !== 'want' && priority !== 'maybe') fail(path + '.priority', 'is unsupported')
+    return { placeId, priority }
+  })
+}
+
 /** Validate and return the exact persisted payload accepted by the trip API. */
 export function parsePersistedTripPayload(value: unknown): PersistedTripPayload {
   let bytes = Infinity
@@ -193,6 +209,7 @@ export function parsePersistedTripPayload(value: unknown): PersistedTripPayload 
     bookingPhone: typeof trip.bookingPhone === 'string' ? string(trip.bookingPhone, 'trip.bookingPhone', 50) : '',
     partySize: trip.partySize != null ? (Number.isInteger(Number(trip.partySize)) && Number(trip.partySize) >= 0 && Number(trip.partySize) <= 100 ? Number(trip.partySize) : fail('trip.partySize', 'must be an integer from 0 to 100')) : null,
     days: array(trip.days, 'trip.days', 60).map((day, index) => parseDay(day, `trip.days[${index}]`, used)),
+    restaurantPreferences: parseRestaurantPreferences(trip.restaurantPreferences),
     customActivities: array(trip.customActivities, 'trip.customActivities', 100).map((activity, index) => parseCustomActivity(activity, `trip.customActivities[${index}]`, used)),
     recovery: {
       removedDays: array(recovery.removedDays, 'trip.recovery.removedDays', 120).map((day, index) => parseDay(day, `trip.recovery.removedDays[${index}]`, used)),

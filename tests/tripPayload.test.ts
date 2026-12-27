@@ -16,6 +16,16 @@ describe('persisted trip payload', () => {
     expect(parsePersistedTripPayload(snapshot).days[0]!.items[0]!.kind).toBe('idea')
   })
 
+  it('preserves wishlist preferences and accepts older payloads without them', () => {
+    const snapshot = snapshotTrip(blank14DayTrip())
+    snapshot.restaurantPreferences = [{placeId:'dining-mk-example',priority:'must'}]
+    expect(parsePersistedTripPayload(snapshot).restaurantPreferences).toEqual(snapshot.restaurantPreferences)
+    const {restaurantPreferences, ...legacy} = snapshot
+    expect(parsePersistedTripPayload(legacy).restaurantPreferences).toEqual([])
+    expect(() => parsePersistedTripPayload({...snapshot,restaurantPreferences:[{placeId:'example',priority:'bad'}]})).toThrow(/unsupported/)
+    expect(() => parsePersistedTripPayload({...snapshot,restaurantPreferences:[...restaurantPreferences,...restaurantPreferences]})).toThrow(/unique/)
+  })
+
   it('rejects transient and unknown fields', () => {
     const snapshot = snapshotTrip(blank14DayTrip()) as Record<string, unknown>
     expect(() => parsePersistedTripPayload({ ...snapshot, selectedDay: 2 })).toThrow(TripPayloadError)
