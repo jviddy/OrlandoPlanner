@@ -31,6 +31,12 @@ describe('dining planner', () => {
     expect(restaurantWishlist(prefs,{...filters,selectedOnly:true}).map(r=>r.place.id)).toEqual([castle.id,cosmic.id])
     expect(restaurantWishlist(prefs,{...filters,selectedOnly:true,sort:'cost'}).map(r=>r.place.id)).toEqual([cosmic.id,castle.id])
   })
+  it('includes unprioritised saved places and ranks them after explicit priorities', () => {
+    const prefs = [{placeId:castle.id, priority:'maybe' as const},{placeId:cosmic.id, priority:'saved' as const}]
+    const rows = restaurantWishlist(prefs,{...filters,selectedOnly:true})
+    expect(rows.map(r=>r.place.id)).toEqual([castle.id,cosmic.id])
+    expect(rows[1]?.priority).toBe('saved')
+  })
   it('prioritises wishlist choices within the same location', () => {
     const rows = recommendMeals({period:'lunch',style:'quick',budget:'any',nearbyOnly:true},['mk'],[],[{placeId:cosmic.id,priority:'must'}])
     expect(rows[0]?.place.id).toBe(cosmic.id)

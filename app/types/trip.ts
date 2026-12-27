@@ -97,7 +97,8 @@ export interface UndoEntry {
   }>
 }
 
-export type RestaurantPriority = 'must' | 'want' | 'maybe'
+/** 'saved' means on the wishlist without a chosen priority. */
+export type RestaurantPriority = 'must' | 'want' | 'maybe' | 'saved'
 export interface RestaurantPreference { placeId: string; priority: RestaurantPriority }
 
 export interface TripState {

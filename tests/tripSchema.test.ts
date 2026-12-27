@@ -31,6 +31,13 @@ describe('trip schema migration', () => {
     expect(migrated.days[2]?.items[0]).toMatchObject({ id: 'legacy-idea-item', anchor: 'plan' })
   })
 
+  it('preserves saved restaurants with no chosen priority', () => {
+    const prefs = [{ placeId: 'dining-mk-example', priority: 'saved' }, { placeId: 'dining-ep-example', priority: 'must' }]
+    const migrated = migratePersistedTrip({ ...legacyTrip, restaurantPreferences: prefs }, deterministicIds())
+    expect(migrated.restaurantPreferences).toEqual(prefs)
+    expect(migratePersistedTrip(migrated, deterministicIds()).restaurantPreferences).toEqual(prefs)
+  })
+
   it('is idempotent for identities and explicit anchors', () => {
     const first = migratePersistedTrip(legacyTrip, deterministicIds())
     const second = migratePersistedTrip(first, deterministicIds())

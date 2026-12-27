@@ -70,7 +70,7 @@ const plannedIds = computed(() => new Set(store.days.flatMap(d => d.items.filter
 const mustCount = computed(() => preferences.value.filter(p => p.priority === 'must').length)
 function changePriority(placeId:string, value:string) {
   if (readOnly.value) return
-  if (value === 'must' || value === 'want' || value === 'maybe') store.setRestaurantPriority(placeId, value as RestaurantPriority)
+  if (value === 'must' || value === 'want' || value === 'maybe' || value === 'saved') store.setRestaurantPriority(placeId, value as RestaurantPriority)
   else store.setRestaurantPriority(placeId, null)
 }
 onMounted(() => { if (!store.hasTrip) navigateTo('/new', { replace: true }) })
@@ -101,9 +101,9 @@ onMounted(() => { if (!store.hasTrip) navigateTo('/new', { replace: true }) })
           <article v-for="{place,priority} in results.slice(0,limit)" :key="place.id" class="wish-row" :class="priority ? 'wish-row--'+priority : ''">
             <div class="wish-row__main"><h2>{{ place.name }}</h2><p>{{ place.location }} · {{ place.category }}</p><p>{{ place.price }}</p><a :href="place.url" target="_blank" rel="noopener noreferrer">{{ place.linkLabel }} ↗</a><span v-if="plannedIds.has(place.id)" class="wish-row__planned">Already in plan</span></div>
             <div v-if="!readOnly" class="wish-row__priority">
-              <button v-if="!priority" type="button" class="wish-row__save" :aria-label="'Save '+place.name+' to wishlist'" @click="changePriority(place.id, 'want')">+ Wishlist</button>
-              <label class="field"><span>Priority</span><select :value="priority || ''" class="input input--sm" :aria-label="'Priority for '+place.name" @change="changePriority(place.id, ($event.target as HTMLSelectElement).value)"><option value="">Not saved</option><option value="must">Must visit</option><option value="want">Would like</option><option value="maybe">Maybe</option></select></label>
-              <button type="button" class="wish-row__add" :aria-expanded="addingId === place.id" :aria-label="'Quick add '+place.name+' to plan'" @click="startQuickAdd(place)">{{ addingId === place.id ? 'Cancel' : '+ Quick add' }}</button>
+              <button v-if="!priority" type="button" class="wish-row__save" :aria-label="'Save '+place.name+' to wishlist'" @click="changePriority(place.id, 'saved')">+ Save</button>
+              <label v-else class="field"><span>Saved · Priority (optional)</span><select :value="priority" class="input input--sm" :aria-label="'Priority for '+place.name" @change="changePriority(place.id, ($event.target as HTMLSelectElement).value)"><option value="saved">No priority</option><option value="must">Must visit</option><option value="want">Would like</option><option value="maybe">Maybe</option><option value="">Remove from wishlist</option></select></label>
+              <button type="button" class="wish-row__add" :aria-expanded="addingId === place.id" :aria-label="'Add '+place.name+' to plan'" @click="startQuickAdd(place)">{{ addingId === place.id ? 'Cancel' : '+ Add to plan' }}</button>
             </div>
             <span v-else-if="priority" class="wish-row__priority">{{ PRIORITY_LABELS[priority] }}</span>
             <form v-if="!readOnly && addingId === place.id" class="quick-add" @submit.prevent="quickAddMeal(place)">

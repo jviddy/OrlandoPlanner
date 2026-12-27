@@ -182,7 +182,7 @@ function migrateRestaurantPreferences(value: unknown): RestaurantPreference[] {
   const entries = new Map<string, RestaurantPreference>()
   for (const raw of value) {
     if (typeof raw?.placeId !== 'string' || !raw.placeId.trim() || raw.placeId.length > 160) continue
-    if (raw.priority !== 'must' && raw.priority !== 'want' && raw.priority !== 'maybe') continue
+    if (raw.priority !== 'must' && raw.priority !== 'want' && raw.priority !== 'maybe' && raw.priority !== 'saved') continue
     entries.set(raw.placeId, { placeId: raw.placeId, priority: raw.priority })
   }
   return [...entries.values()].slice(0, 500)

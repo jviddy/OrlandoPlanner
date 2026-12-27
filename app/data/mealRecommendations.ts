@@ -108,7 +108,7 @@ export function recommendMeals(
       nearby ? 'In the same resort area' : contextKnown ? 'Elsewhere in Orlando' : 'In the dining catalogue'
     return [{ place, reason, character, rank }]
   })
-  const preferred = new Map(preferencesList.map(p => [p.placeId, p.priority === 'must' ? 0 : p.priority === 'want' ? 1 : 2]))
-  return candidates.sort((a, b) => a.rank - b.rank || (preferred.get(a.place.id) ?? 3) - (preferred.get(b.place.id) ?? 3) || a.place.name.localeCompare(b.place.name))
+  const preferred = new Map(preferencesList.map(p => [p.placeId, p.priority === 'must' ? 0 : p.priority === 'want' ? 1 : p.priority === 'maybe' ? 2 : 3]))
+  return candidates.sort((a, b) => a.rank - b.rank || (preferred.get(a.place.id) ?? 4) - (preferred.get(b.place.id) ?? 4) || a.place.name.localeCompare(b.place.name))
     .map(({ place, reason, character }) => ({ place, reason, character }))
 }
