@@ -8,7 +8,7 @@ import {
   SHEET_GROUPS,
   resolvePark,
 } from '~/data/parks'
-import { initialActivityGroups } from '~/utils/activityGroups'
+import { initialActivityGroups, isOtherActivityGroup, OTHER_ACTIVITY_GROUP } from '~/utils/activityGroups'
 import type { ResortKey } from '~/data/parks'
 import { parseISO, useDates } from '~/composables/useDates'
 import { useCrowdPredictions } from '~/composables/useCrowdPredictions'
@@ -30,6 +30,12 @@ const title = computed(() => {
  */
 const selection = ref<string[]>([])
 const openGroups = ref<Set<string>>(new Set())
+const otherGroups = SHEET_GROUPS.filter(group => isOtherActivityGroup(group.key))
+const activityBuckets = [
+  { key: 'main', nested: false, groups: SHEET_GROUPS.filter(group => !isOtherActivityGroup(group.key)) },
+  { key: OTHER_ACTIVITY_GROUP, nested: true, groups: otherGroups },
+]
+const otherCount = otherGroups.reduce((total, group) => total + group.ids.length, 0)
 const searchQuery = ref('')
 const autoAdvance = ref(false)
 
@@ -330,73 +336,94 @@ onBeforeUnmount(() => {
 
           <template v-if="!searchQuery.trim()">
           <div class="activity-groups">
-            <section v-for="group in SHEET_GROUPS" :key="group.key" class="accordion">
+            <div v-for="bucket in activityBuckets" :key="bucket.key" :class="{ 'accordion accordion--other': bucket.nested }">
               <button
+                v-if="bucket.nested"
                 type="button"
                 class="accordion__trigger"
-                :aria-expanded="openGroups.has(group.key)"
-                :aria-controls="`activity-group-${group.key}`"
-                @click="toggleGroup(group.key)"
+                :aria-expanded="openGroups.has(OTHER_ACTIVITY_GROUP)"
+                aria-controls="other-activities-panel"
+                @click="toggleGroup(OTHER_ACTIVITY_GROUP)"
               >
-                <span class="accordion__dot" :style="{ background: RESORTS[group.key].bg }" />
-                <span>{{ group.title }}</span>
-                <span class="accordion__count">{{ group.ids.length }}</span>
-                <span class="accordion__chevron" :class="{ 'accordion__chevron--open': openGroups.has(group.key) }" aria-hidden="true">⌄</span>
+                <span class="accordion__dot accordion__dot--other" />
+                <span>Other activities</span>
+                <span class="accordion__count">{{ otherCount }}</span>
+                <span class="accordion__chevron" :class="{ 'accordion__chevron--open': openGroups.has(OTHER_ACTIVITY_GROUP) }" aria-hidden="true">⌄</span>
               </button>
               <div
-                v-show="openGroups.has(group.key)"
-                :id="`activity-group-${group.key}`"
-                class="accordion__panel"
+                v-show="!bucket.nested || openGroups.has(OTHER_ACTIVITY_GROUP)"
+                :id="bucket.nested ? 'other-activities-panel' : undefined"
+                :class="{ 'accordion__subgroups': bucket.nested }"
               >
-                <div class="sgroup__grid">
+                <section v-for="group in bucket.groups" :key="group.key" class="accordion">
                   <button
-                    v-for="pid in group.ids"
-                    :key="pid"
                     type="button"
-                    class="tile"
-                    :class="{ 'tile--on': selection.includes(pid) }"
-                    :aria-pressed="selection.includes(pid)"
-                    :title="PARK_BY_ID[pid]?.name"
-                    @click="choose(pid)"
+                    class="accordion__trigger"
+                    :aria-expanded="openGroups.has(group.key)"
+                    :aria-controls="`activity-group-${group.key}`"
+                    @click="toggleGroup(group.key)"
                   >
-                    <DayCircle :park-id="pid" :size="42" />
-                    <span class="tile__label">{{ PARK_BY_ID[pid]?.short }}</span>
-                    <span v-if="crowdBadge(pid)" class="tile__crowd" :style="activityCrowdStyle(pid)" :title="crowdBadgeTitle(pid)">{{ crowdBadge(pid) }}</span>
+                    <span class="accordion__dot" :style="{ background: RESORTS[group.key].bg }" />
+                    <span>{{ group.title }}</span>
+                    <span class="accordion__count">{{ group.ids.length }}</span>
+                    <span class="accordion__chevron" :class="{ 'accordion__chevron--open': openGroups.has(group.key) }" aria-hidden="true">⌄</span>
                   </button>
-                  <template v-if="group.key === 'off'">
-                    <button
-                      v-for="activity in store.customActivities"
-                      :key="activity.id"
-                      type="button"
-                      class="tile"
-                      :class="{ 'tile--on': selection.includes(activity.id) }"
-                      :aria-pressed="selection.includes(activity.id)"
-                      @click="choose(activity.id)"
-                    >
-                      <DayCircle :park-id="activity.id" :size="42" />
-                      <span class="tile__label">{{ activity.short }}</span>
-                      <span v-if="crowdBadge(activity.id)" class="tile__crowd" :style="activityCrowdStyle(activity.id)" :title="crowdBadgeTitle(activity.id)">{{ crowdBadge(activity.id) }}</span>
-                    </button>
-                    <button type="button" class="tile" @click="openCustomForm()">
-                      <span class="tile__add"><AppIcon name="plus" :size="18" /></span>
-                      <span class="tile__label">Custom</span>
-                    </button>
-                  </template>
-                </div>
-                <div v-if="group.key === 'off' && customOpen" class="custom-form">
-                  <input v-model="customLabel" class="input input--sm" type="text" placeholder="e.g. Spa day, Golf" maxlength="24" autofocus />
-                  <div class="custom-form__glyphs">
-                    <button v-for="g in CUSTOM_ACTIVITY_GLYPHS" :key="g.id" type="button" class="custom-form__glyph" :class="{ 'custom-form__glyph--on': customGlyphId === g.id }" @click="customGlyphId = g.id">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path :d="g.glyph" /></svg>
-                    </button>
+                  <div
+                    v-show="openGroups.has(group.key)"
+                    :id="`activity-group-${group.key}`"
+                    class="accordion__panel"
+                  >
+                    <div class="sgroup__grid">
+                      <button
+                        v-for="pid in group.ids"
+                        :key="pid"
+                        type="button"
+                        class="tile"
+                        :class="{ 'tile--on': selection.includes(pid) }"
+                        :aria-pressed="selection.includes(pid)"
+                        :title="PARK_BY_ID[pid]?.name"
+                        @click="choose(pid)"
+                      >
+                        <DayCircle :park-id="pid" :size="42" />
+                        <span class="tile__label">{{ PARK_BY_ID[pid]?.short }}</span>
+                        <span v-if="crowdBadge(pid)" class="tile__crowd" :style="activityCrowdStyle(pid)" :title="crowdBadgeTitle(pid)">{{ crowdBadge(pid) }}</span>
+                      </button>
+                      <template v-if="group.key === 'off'">
+                        <button
+                          v-for="activity in store.customActivities"
+                          :key="activity.id"
+                          type="button"
+                          class="tile"
+                          :class="{ 'tile--on': selection.includes(activity.id) }"
+                          :aria-pressed="selection.includes(activity.id)"
+                          @click="choose(activity.id)"
+                        >
+                          <DayCircle :park-id="activity.id" :size="42" />
+                          <span class="tile__label">{{ activity.short }}</span>
+                          <span v-if="crowdBadge(activity.id)" class="tile__crowd" :style="activityCrowdStyle(activity.id)" :title="crowdBadgeTitle(activity.id)">{{ crowdBadge(activity.id) }}</span>
+                        </button>
+                        <button type="button" class="tile" @click="openCustomForm()">
+                          <span class="tile__add"><AppIcon name="plus" :size="18" /></span>
+                          <span class="tile__label">Custom</span>
+                        </button>
+                      </template>
+                    </div>
+                    <div v-if="group.key === 'off' && customOpen" class="custom-form">
+                      <input v-model="customLabel" class="input input--sm" type="text" placeholder="e.g. Spa day, Golf" maxlength="24" autofocus />
+                      <div class="custom-form__glyphs">
+                        <button v-for="g in CUSTOM_ACTIVITY_GLYPHS" :key="g.id" type="button" class="custom-form__glyph" :class="{ 'custom-form__glyph--on': customGlyphId === g.id }" @click="customGlyphId = g.id">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path :d="g.glyph" /></svg>
+                        </button>
+                      </div>
+                      <div class="custom-form__actions">
+                        <button type="button" class="custom-form__btn" @click="customOpen = false">Cancel</button>
+                        <button type="button" class="custom-form__btn custom-form__btn--go" :disabled="!customLabel.trim()" @click="saveCustomActivity">Add</button>
+                      </div>
+                    </div>
                   </div>
-                  <div class="custom-form__actions">
-                    <button type="button" class="custom-form__btn" @click="customOpen = false">Cancel</button>
-                    <button type="button" class="custom-form__btn custom-form__btn--go" :disabled="!customLabel.trim()" @click="saveCustomActivity">Add</button>
-                  </div>
-                </div>
+                </section>
               </div>
-            </section>
+            </div>
           </div>
           </template>
 
@@ -630,6 +657,13 @@ onBeforeUnmount(() => {
   font-size: 13px;
   font-weight: 700;
 }
+.accordion__dot--other { background: var(--text-faint); }
+.accordion__subgroups {
+  margin: 0 7px 7px 17px;
+  border-left: 2px solid var(--field-border-soft);
+}
+.accordion__subgroups > .accordion:last-child { border-bottom: 0; }
+.accordion__subgroups .accordion__trigger { font-size: 12px; }
 .accordion__trigger:active {
   background: #f7f8fb;
 }
