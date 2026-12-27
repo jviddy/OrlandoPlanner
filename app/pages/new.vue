@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { SetupMode } from '~/types/trip'
 import { useSetupStore } from '~/stores/setup'
+import { restaurantParkId, findPlace } from '~/data/places'
 import { PARKS } from '~/data/parks'
 import { recommendSetup } from '~/utils/setupRecommendation'
 import { commitSetupToTrip } from '~/utils/setupCommit'
@@ -36,6 +37,12 @@ onMounted(async () => {
   }
   if (store.hasTrip) navigateTo('/', { replace: true })
 })
+function updateBookingTitle(booking: typeof setup.bookings[number], value:string) {
+  if (findPlace('restaurant',booking.title) && booking.title!==value) booking.parkId=''
+  booking.title=value
+  const place=findPlace('restaurant',value)
+  if (place) booking.parkId=restaurantParkId(place) ?? ''
+}
 function choose(mode: SetupMode) { setup.start(mode) }
 function updateDates({ start, end }: { start: string; end: string }) { setup.startDate = start; setup.endDate = end }
 function next() { if (setup.step !== 1 || datesValid.value) setup.step = Math.min(3, setup.step + 1) }
@@ -95,7 +102,8 @@ function commit() {
           <section v-if="setup.bookedFacts.includes('Dining') || setup.bookedFacts.includes('Tours or events')" class="anchors-form">
             <div class="anchors-form__head"><div><strong>Fixed bookings</strong><p>Add their date and location so warnings can work around them.</p></div><div><button v-if="setup.bookedFacts.includes('Dining')" type="button" @click="setup.addBooking('dining')">+ Dining</button><button v-if="setup.bookedFacts.includes('Tours or events')" type="button" @click="setup.addBooking('fixed')">+ Event</button></div></div>
             <div v-for="booking in setup.bookings" :key="booking.id" class="anchor-row">
-              <input v-model="booking.title" class="input" :placeholder="booking.kind === 'dining' ? 'Restaurant or meal' : 'Tour or event'" />
+              <PlacePicker v-if="booking.kind === 'dining'" :model-value="booking.title" @update:model-value="updateBookingTitle(booking, $event)" kind="restaurant" placeholder="Restaurant or meal" :park-ids="[booking.parkId]" :stay-names="setup.hotels.map(h=>h.name)" @choose="booking.parkId = restaurantParkId($event) ?? ''" />
+              <input v-else v-model="booking.title" class="input" placeholder="Tour or event" />
               <input v-model="booking.date" class="input" type="date" :min="setup.startDate" :max="setup.endDate" />
               <input v-model="booking.time" class="input" type="time" />
               <select v-model="booking.parkId" class="input"><option value="">Location not set</option><option v-for="park in locationOptions" :key="park.id" :value="park.id">{{ park.name }}</option></select>
@@ -141,7 +149,7 @@ function commit() {
 .route-card{padding:17px;border:1.5px solid var(--warm-border);border-radius:var(--r-card);text-align:left;background:#fff;box-shadow:var(--sh-template)}.route-card strong,.route-card span{display:block}.route-card strong{font:700 17px var(--font-display)}.route-card span{margin-top:4px;color:var(--text-muted);font-size:13px;line-height:1.4}
 .route-card--link{color:inherit;text-decoration:none}.route-card--link:hover{border-color:var(--c-navy)}
 .choice{display:flex;gap:10px;padding:14px;border:1px solid var(--warm-border);border-radius:var(--r-row);font-weight:600}.chip-row{display:flex;flex-wrap:wrap;gap:7px}.chip-row button{padding:8px 11px;border-radius:var(--r-pill);background:#f1f3f7;color:var(--text-muted);font-size:13px}.chip-row button.on{background:var(--c-navy);color:#fff}.setup__hint{font-size:12px}.brief{padding:12px;border-radius:var(--r-row);background:#edf5ef;font-size:13px}.brief p{margin-top:5px}.brief small{display:block;margin-top:8px;color:var(--text-faint)}fieldset{border:0;padding:0}legend{margin-bottom:8px;font-size:13px;font-weight:700}
-.anchors-form{padding:14px;border:1px solid var(--warm-border);border-radius:var(--r-card)}.anchors-form__head{display:flex;justify-content:space-between;gap:12px}.anchors-form__head p{margin-top:3px;color:var(--text-faint);font-size:12px}.anchors-form__head button{margin-left:8px;color:var(--c-navy);font-size:12px;font-weight:700}.anchor-row{display:grid;grid-template-columns:2fr 1.2fr 1fr 1.6fr auto;gap:7px;margin-top:10px}.anchor-row>button{color:var(--warn-ink);font-size:22px}.review-notes{padding:12px;border-radius:var(--r-row);background:#f3f5f8}.review-notes strong{display:block;margin-top:8px;font-size:13px}.review-notes strong:first-child{margin-top:0}.review-notes p{margin-top:4px;color:var(--text-muted);font-size:12px;line-height:1.4}.setup-error{padding:10px;border-radius:var(--r-row);background:var(--warn-bg);color:var(--warn-ink)!important;font-size:12px}@media(max-width:650px){.anchor-row{grid-template-columns:1fr 1fr}.anchor-row select{grid-column:1/-1}}
+.anchors-form{padding:14px;border:1px solid var(--warm-border);border-radius:var(--r-card)}.anchors-form__head{display:flex;justify-content:space-between;gap:12px}.anchors-form__head p{margin-top:3px;color:var(--text-faint);font-size:12px}.anchors-form__head button{margin-left:8px;color:var(--c-navy);font-size:12px;font-weight:700}.anchor-row{display:grid;grid-template-columns:2fr 1.2fr 1fr 1.6fr auto;gap:7px;margin-top:10px}.anchor-row>.place-picker{grid-column:1/-1}.anchor-row>button{color:var(--warn-ink);font-size:22px}.review-notes{padding:12px;border-radius:var(--r-row);background:#f3f5f8}.review-notes strong{display:block;margin-top:8px;font-size:13px}.review-notes strong:first-child{margin-top:0}.review-notes p{margin-top:4px;color:var(--text-muted);font-size:12px;line-height:1.4}.setup-error{padding:10px;border-radius:var(--r-row);background:var(--warn-bg);color:var(--warn-ink)!important;font-size:12px}@media(max-width:650px){.anchor-row{grid-template-columns:1fr 1fr}.anchor-row select{grid-column:1/-1}}
 .review{margin:0}.review div{padding:11px 0;border-bottom:1px solid var(--warm-rule)}.review dt{font-size:11px;text-transform:uppercase;color:var(--text-faint);font-weight:700}.review dd{margin:3px 0 0;color:var(--text)}.setup__switch{align-self:flex-start;color:var(--c-navy);font-weight:700;font-size:13px}
 .setup__foot{flex:none;display:flex;gap:12px;padding:12px 20px max(26px,env(safe-area-inset-bottom));border-top:1px solid var(--warm-rule);background:var(--paper)}.setup__foot .cta{flex:1}.setup__skip{color:var(--text-muted);font-weight:700}.setup__panel :deep(.tdf__required){display:none}.setup__panel :deep(.tdf__optional){padding-inline:0}
 .setup__optional-divider{display:flex;align-items:center;gap:10px;margin:8px 0 4px;color:var(--text-faint);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.setup__optional-divider::before,.setup__optional-divider::after{content:'';flex:1;height:1px;background:var(--warm-border)}

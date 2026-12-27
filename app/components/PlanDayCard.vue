@@ -58,7 +58,7 @@ onMounted(() => void ensureCrowdsLoaded())
     </section>
 
     <div v-if="hotels.length || flights.length" class="plan-card__anchors">
-      <p v-for="hotel in hotels" :key="hotel"><AppIcon name="bed" :size="14" /> {{ hotel }}</p>
+      <div v-for="hotel in hotels" :key="hotel" class="plan-card__hotel"><AppIcon name="bed" :size="14" /><SavedPlace :name="hotel" kind="hotel" /></div>
       <p v-for="flight in flights" :key="flight.id"><AppIcon name="plane" :size="14" /> {{ formatRoute(flight.fromCode, flight.toCode) || flight.route || 'Flight' }}<span v-if="flight.departTime"> · {{ time12(flight.departTime) }}</span></p>
     </div>
 
@@ -68,7 +68,7 @@ onMounted(() => void ensureCrowdsLoaded())
       <span class="group-label">Bookings & ideas</span>
       <p v-if="!day.items.length" class="plan-card__empty">Nothing added yet</p>
       <div v-for="item in day.items" :key="item.id" class="plan-card__item">
-        <time>{{ item.time ? time12(item.time) : 'Any time' }}</time><span>{{ item.title }}</span><small v-if="item.anchor === 'date'">Fixed</small>
+        <time>{{ item.time ? time12(item.time) : 'Any time' }}</time><SavedPlace v-if="item.kind === 'dining'" :name="item.title" kind="restaurant" /><span v-else>{{ item.title }}</span><small v-if="item.anchor === 'date'">Fixed</small>
       </div>
     </section>
 
@@ -96,6 +96,8 @@ onMounted(() => void ensureCrowdsLoaded())
 .plan-card__activity button { color:var(--c-navy); font-size:12px; font-weight:700; }
 .plan-card__crowd { grid-column:1 / -1; justify-self:start; margin-top:4px; padding:5px 8px; border-radius:8px; background:var(--crowd-bg, #f5f4ef); color:var(--text-muted); font-size:10.5px; font-weight:700; }
 .plan-card__anchors { display:flex; flex-direction:column; gap:7px; padding-bottom:13px; border-bottom:1px solid var(--warm-rule); }
+.plan-card__hotel { display:flex; align-items:flex-start; gap:7px; color:var(--text-muted); font-size:12px; }
+.plan-card__hotel > svg { flex:none; margin-top:2px; }
 .plan-card__anchors p { display:flex; align-items:center; gap:7px; color:var(--text-muted); font-size:12px; }
 .plan-card__warning { display:flex; align-items:center; gap:7px; padding:9px 10px; border-radius:var(--r-alert); background:var(--warn-bg); color:var(--warn-ink); font-size:12px; font-weight:700; }
 .plan-card__details { display:flex; flex-direction:column; gap:7px; }

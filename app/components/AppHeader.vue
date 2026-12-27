@@ -104,6 +104,10 @@ function closeMenu() {
         Share trip image
       </button>
 
+      <NuxtLink to="/transport" class="app-header__item" @click="closeMenu">
+        <AppIcon name="grid" :size="16" /> Disney travel matrix
+      </NuxtLink>
+
       <div class="app-header__divider" />
 
       <button
