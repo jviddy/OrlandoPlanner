@@ -11,12 +11,13 @@ const props = withDefaults(defineProps<{
   label?: string
 }>(), { parkIds:()=>[], stayNames:()=>[], placeholder:'', label:'', autofocus:false })
 const emit = defineEmits<{ 'update:modelValue':[value:string]; choose:[place:Place] }>()
+const store = useTripStore()
 const root=ref<HTMLElement|null>(null)
 const input=ref<HTMLInputElement|null>(null)
 const open=ref(false)
 const active=ref(-1)
 const selected=computed(()=>findPlace(props.kind,props.modelValue))
-const suggestions=computed(()=>suggestPlaces(props.kind,props.modelValue,props.parkIds,props.stayNames,12))
+const suggestions=computed(()=>suggestPlaces(props.kind,props.modelValue,props.parkIds,props.stayNames,12,store.ticketDays))
 const listId=useId()
 function change(value:string) { emit('update:modelValue',value); open.value=true; active.value=-1 }
 function choose(place:Place) { emit('update:modelValue',place.name); emit('choose',place); open.value=false; active.value=-1; input.value?.focus(); open.value=false }

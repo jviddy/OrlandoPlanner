@@ -4,6 +4,9 @@
  * https://www.universalorlando.com/web/en/us/theme-parks/epic-universe/dining
  * Catalogue is intentionally extensible; see docs/place-catalogue.md.
  */
+import { resolvePark } from './parks'
+import type { TicketDays } from '../types/trip'
+
 export type PlaceKind = 'hotel' | 'restaurant'
 export type PlaceResort = 'disney' | 'universal'
 export interface Place {
@@ -676,7 +679,7 @@ function makeRestaurants(rows:Record<string,string[]>, resort:PlaceResort):Place
 }
 export const RESTAURANTS = [...makeRestaurants(disneyDiningRows,'disney'),...makeRestaurants(universalDiningRows,'universal')]
 export const PLACES = [...HOTELS,...RESTAURANTS]
-const aliases: Record<string,string[]> = { 'dining-mk-cosmic-rays-starlight-cafe':['Cosmic Rays'], 'dining-ep-regal-eagle-smokehouse':['Regal Eagle'], 'dining-ak-satuli-canteen':['Satuli Canteen'], 'dining-eu-toadstool-cafe':['Toadstool Café'], 'dining-riviera-topolinos-terrace-flavors-of-the-riviera':['Topolinos','Topolino’s Terrace'], 'dining-citywalk-the-toothsome-chocolate-emporium-and-savory-feast-kitchen':['Toothsome'], 'dining-disney-springs-chef-art-smiths-homecomin':['Homecomin'], 'dining-polynesian-ohana':['Ohana'], 'dining-hs-baseline-tap-house':['Baseline Taphouse'], 'dining-ep-garden-grill-restaurant':['Garden Grill'], 'dining-ak-yak-and-yeti-restaurant':['Yak and Yeti'] }
+const aliases: Record<string,string[]> = { 'caribbean-beach':['Caribbean Beach Resort','Carribean Beach resort','Carribean Beach'],  'dining-mk-cosmic-rays-starlight-cafe':['Cosmic Rays'], 'dining-ep-regal-eagle-smokehouse':['Regal Eagle'], 'dining-ak-satuli-canteen':['Satuli Canteen'], 'dining-eu-toadstool-cafe':['Toadstool Café'], 'dining-riviera-topolinos-terrace-flavors-of-the-riviera':['Topolinos','Topolino’s Terrace'], 'dining-citywalk-the-toothsome-chocolate-emporium-and-savory-feast-kitchen':['Toothsome'], 'dining-disney-springs-chef-art-smiths-homecomin':['Homecomin'], 'dining-polynesian-ohana':['Ohana'], 'dining-hs-baseline-tap-house':['Baseline Taphouse'], 'dining-ep-garden-grill-restaurant':['Garden Grill'], 'dining-ak-yak-and-yeti-restaurant':['Yak and Yeti'] }
 for(const p of PLACES) if(aliases[p.id]) p.aliases=aliases[p.id]
 export function findPlace(kind: PlaceKind, value: string): Place | undefined {
   const key = normalisePlaceName(value)
@@ -684,16 +687,40 @@ export function findPlace(kind: PlaceKind, value: string): Place | undefined {
   const matches = PLACES.filter(p=>p.kind===kind && [p.name,...(p.aliases??[]), ...(kind==='hotel'?[p.name.replace(/^Disney's |^Universal(?:'s)? |^Loews /i,'').replace(/ Resort(?: Hotel)?$/i,'')]:[])].some(x=>normalisePlaceName(x)===key))
   return matches.length===1 ? matches[0] : undefined
 }
-/** Search all places, but rank same-park dining, then nearby dining or current hotel, ahead of distant places. */
-export function suggestPlaces(kind:PlaceKind, query:string, parkIds:readonly (string|null|undefined)[]=[], stayNames:readonly string[]=[], limit=12):Place[] {
+/** A day in a resort takes priority over an overnight stay elsewhere. For travel/rest days, use the hotel, then a single-resort ticket. */
+export function preferredDiningResorts(
+  parkIds: readonly (string | null | undefined)[] = [],
+  stayNames: readonly string[] = [],
+  ticketDays?: TicketDays,
+): Set<PlaceResort> {
+  const result = new Set<PlaceResort>()
+  for (const id of parkIds) {
+    const resort = resolvePark(id)?.resort
+    if (resort === 'disney' || resort === 'universal') result.add(resort)
+  }
+  if (result.size) return result
+  for (const name of stayNames) {
+    const hotel = findPlace('hotel', name)
+    if (hotel) result.add(hotel.resort)
+  }
+  if (result.size) return result
+  if (ticketDays?.disney && !ticketDays.universal) result.add('disney')
+  if (ticketDays?.universal && !ticketDays.disney) result.add('universal')
+  return result
+}
+
+/** Search all places, ranking the planned resort before other resorts. */
+export function suggestPlaces(kind:PlaceKind, query:string, parkIds:readonly (string|null|undefined)[]=[], stayNames:readonly string[]=[], limit=12, ticketDays?:TicketDays):Place[] {
   const terms=normalisePlaceName(query).split(' ').filter(Boolean)
   const parks=parkIds.filter((id):id is string=>Boolean(id))
   const stays=stayNames.map(n=>findPlace('hotel',n)?.id).filter(Boolean)
+  const preferred = kind === 'restaurant' ? preferredDiningResorts(parkIds, stayNames, ticketDays) : new Set<PlaceResort>()
   const rank=(p:Place)=> {
     const exact=parks.indexOf(p.locationId)
     const nearby=p.nearbyParkIds.some(id=>parks.includes(id))
     const atStay=stays.includes(p.locationId)
-    return exact>=0 ? exact : atStay ? 4 : nearby ? 5 : 8
+    const distanceRank = exact>=0 ? exact : atStay ? 4 : nearby ? 5 : 8
+    return distanceRank + (preferred.size && !preferred.has(p.resort) ? 100 : 0)
   }
   return PLACES.filter(p=>p.kind===kind && terms.every(term=>normalisePlaceName([p.name,p.location,p.resort,...(p.aliases??[])].join(' ')).includes(term)))
     .sort((a,b)=>rank(a)-rank(b) || Number(!normalisePlaceName(a.name).startsWith(terms.join(' ')))-Number(!normalisePlaceName(b.name).startsWith(terms.join(' '))) || a.name.localeCompare(b.name))

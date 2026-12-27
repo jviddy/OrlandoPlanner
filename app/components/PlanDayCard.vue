@@ -19,13 +19,22 @@ const activity = computed(() =>
 )
 const hotels = computed(() => store.hotelsForDate(day.value.date))
 const flights = computed(() => store.flights.filter((flight) => flight.date === day.value.date))
-const warningCount = computed(() => day.value.items.filter(
+const locationWarnings = computed(() => day.value.items.filter(
   (item) => item.parkId && ![day.value.parkId, day.value.secondParkId, day.value.thirdParkId].includes(item.parkId),
-).length)
+))
 const crowd = computed(() => crowdPrediction(day.value.date, day.value.parkId))
 const crowdScope = computed(() => crowd.value?.source === 'activity'
   ? resolvePark(day.value.parkId, store.customActivities)?.short ?? 'Activity'
   : 'Orlando')
+
+function removeMeal(itemId: string) {
+  if (props.readOnly) return
+  const item = day.value.items.find(item => item.id === itemId && item.kind === 'dining')
+  if (!item) return
+  if (window.confirm(`Remove ${item.title} from this day? This only removes it from your planner; it does not cancel a reservation.`)) {
+    store.removeItem(props.index, itemId)
+  }
+}
 
 onMounted(() => void ensureCrowdsLoaded())
 </script>
@@ -62,13 +71,23 @@ onMounted(() => void ensureCrowdsLoaded())
       <p v-for="flight in flights" :key="flight.id"><AppIcon name="plane" :size="14" /> {{ formatRoute(flight.fromCode, flight.toCode) || flight.route || 'Flight' }}<span v-if="flight.departTime"> · {{ time12(flight.departTime) }}</span></p>
     </div>
 
-    <div v-if="warningCount" class="plan-card__warning"><AppIcon name="warn" :size="15" /> {{ warningCount }} booking {{ warningCount === 1 ? 'conflict' : 'conflicts' }}</div>
+    <div v-if="locationWarnings.length" class="plan-card__warning" role="status">
+      <AppIcon name="warn" :size="15" />
+      <div>
+        <strong>{{ locationWarnings.length === 1 && locationWarnings[0]?.kind === 'dining' ? 'Meal location to check' : 'Locations to check' }}</strong>
+        <p v-for="item in locationWarnings" :key="item.id">{{ item.title }} is at {{ parkName(item.parkId, store.customActivities) }}, but the day's plan is {{ activity }}.</p>
+        <button v-if="!readOnly" type="button" @click.stop="emit('editDetails')">Review details →</button>
+      </div>
+    </div>
 
     <section class="plan-card__details">
       <span class="group-label">Bookings & ideas</span>
       <p v-if="!day.items.length" class="plan-card__empty">Nothing added yet</p>
       <div v-for="item in day.items" :key="item.id" class="plan-card__item">
-        <time>{{ item.time ? time12(item.time) : 'Any time' }}</time><SavedPlace v-if="item.kind === 'dining'" :name="item.title" kind="restaurant" /><span v-else>{{ item.title }}</span><small v-if="item.anchor === 'date'">Fixed</small>
+        <time>{{ item.time ? time12(item.time) : 'Any time' }}</time><SavedPlace v-if="item.kind === 'dining'" :name="item.title" kind="restaurant" /><span v-else>{{ item.title }}</span><div class="plan-card__item-actions">
+          <small v-if="item.anchor === 'date'">Fixed</small>
+          <button v-if="item.kind === 'dining' && !readOnly" type="button" :aria-label="'Remove '+item.title+' from plan'" @click.stop="removeMeal(item.id)">Remove</button>
+        </div>
       </div>
     </section>
 
@@ -102,10 +121,16 @@ onMounted(() => void ensureCrowdsLoaded())
 .plan-card__hotel { display:flex; align-items:flex-start; gap:7px; color:var(--text-muted); font-size:12px; }
 .plan-card__hotel > svg { flex:none; margin-top:2px; }
 .plan-card__anchors p { display:flex; align-items:center; gap:7px; color:var(--text-muted); font-size:12px; }
-.plan-card__warning { display:flex; align-items:center; gap:7px; padding:9px 10px; border-radius:var(--r-alert); background:var(--warn-bg); color:var(--warn-ink); font-size:12px; font-weight:700; }
+.plan-card__warning { display:flex; align-items:flex-start; gap:7px; padding:9px 10px; border-radius:var(--r-alert); background:var(--warn-bg); color:var(--warn-ink); font-size:12px; font-weight:700; }
+.plan-card__warning > svg { flex:none; margin-top:2px; }
+.plan-card__warning > div { min-width:0; display:grid; gap:5px; }
+.plan-card__warning p { font-weight:500; line-height:1.4; overflow-wrap:anywhere; }
+.plan-card__warning button { text-align:left; font-weight:700; color:var(--warn-ink); text-decoration:underline; }
 .plan-card__details { display:flex; flex-direction:column; gap:7px; }
 .plan-card__empty { color:var(--text-faint); font-size:12px; }
 .plan-card__item { display:grid; grid-template-columns:64px minmax(0, 1fr) auto; gap:7px; align-items:baseline; font-size:12px; }
+.plan-card__item-actions { display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
+.plan-card__item-actions button { color:var(--warn-ink); font-size:11px; font-weight:700; padding:6px 2px; text-decoration:underline; }
 .plan-card__item time { color:var(--text-faint); font-size:11px; }
 .plan-card__item span { color:var(--text); font-weight:600; }
 .plan-card__item small { padding:3px 6px; border-radius:var(--r-pill); background:#eef0f3; color:var(--text-faint); font-size:9px; font-weight:700; text-transform:uppercase; }

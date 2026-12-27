@@ -1,6 +1,6 @@
-import { RESTAURANTS, findPlace, normalisePlaceName } from './places'
+import { RESTAURANTS, findPlace, normalisePlaceName, preferredDiningResorts } from './places'
 import type { Place } from './places'
-import type { RestaurantPreference } from '../types/trip'
+import type { RestaurantPreference, TicketDays } from '../types/trip'
 
 export type MealPeriod = 'breakfast' | 'lunch' | 'dinner' | 'snack'
 export type MealStyle = 'any' | 'quick' | 'table' | 'character' | 'lounge'
@@ -79,11 +79,13 @@ export function recommendMeals(
   parkIds: readonly (string | null | undefined)[] = [],
   stayNames: readonly string[] = [],
   preferencesList: readonly RestaurantPreference[] = [],
+  ticketDays?: TicketDays,
 ): MealSuggestion[] {
   const parks = parkIds.filter((id): id is string => Boolean(id))
   const stays = stayNames.map(name => findPlace('hotel', name)?.id).filter(Boolean)
   const contextKnown = RESTAURANTS.some(p => parks.includes(p.locationId) ||
     p.nearbyParkIds.some(id => parks.includes(id)) || stays.includes(p.locationId))
+  const preferredResorts = preferredDiningResorts(parkIds, stayNames, ticketDays)
   const { period, style, budget, nearbyOnly } = preferences
   const candidates = RESTAURANTS.flatMap(place => {
     const name = normalisePlaceName(place.name)
@@ -102,10 +104,12 @@ export function recommendMeals(
     const exact = parks.indexOf(place.locationId)
     const atStay = stays.includes(place.locationId)
     const nearby = place.nearbyParkIds.some(id => parks.includes(id))
-    const rank = exact >= 0 ? exact : atStay ? 4 : nearby ? 5 : 8
-    if (nearbyOnly && contextKnown && rank === 8) return []
+    const otherResort = preferredResorts.size > 0 && !preferredResorts.has(place.resort)
+    const distanceRank = exact >= 0 ? exact : atStay ? 4 : nearby ? 5 : 8
+    if (nearbyOnly && (otherResort || (contextKnown && distanceRank === 8))) return []
+    const rank = distanceRank + (otherResort ? 100 : 0)
     const reason = exact >= 0 ? 'At your planned activity' : atStay ? 'At your hotel' :
-      nearby ? 'In the same resort area' : contextKnown ? 'Elsewhere in Orlando' : 'In the dining catalogue'
+      nearby ? 'In the same resort area' : otherResort ? 'Other resort' : preferredResorts.has(place.resort) ? 'Elsewhere in your resort' : contextKnown ? 'Elsewhere in Orlando' : 'In the dining catalogue'
     return [{ place, reason, character, rank }]
   })
   const preferred = new Map(preferencesList.map(p => [p.placeId, p.priority === 'must' ? 0 : p.priority === 'want' ? 1 : p.priority === 'maybe' ? 2 : 3]))

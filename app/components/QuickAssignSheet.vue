@@ -63,9 +63,9 @@ const usedChoices = computed(() => {
     .slice(0, 5)
 })
 const ticketChoices = computed(() => {
-  const eligible = PARKS.filter((activity) =>
+  const eligible = PARKS.filter((activity) => !activity.miniGolf && (
     (activity.resort === 'disney' && store.ticketDays.disney > 0)
-    || (activity.resort === 'universal' && store.ticketDays.universal > 0),
+    || (activity.resort === 'universal' && store.ticketDays.universal > 0)), 
   )
   const alreadySuggested = new Set([...recentChoices.value, ...usedChoices.value])
   return [
@@ -82,6 +82,7 @@ const nearbyDays = computed(() => {
 const fixedAnchorCount = computed(() => store.selected?.items.filter((item) => item.anchor === 'date').length ?? 0)
 
 function crowdBadge(activityId: string): string {
+  if (PARK_BY_ID[activityId]?.miniGolf) return ''
   const date = store.selected?.date
   const result = date ? crowdPrediction(date, activityId) : null
   if (!result) return ''
@@ -291,7 +292,7 @@ onBeforeUnmount(() => {
             </div>
             <p v-if="selection.length < 3" class="selection-hint">Choose up to {{ 3 - selection.length }} more {{ selection.length === 2 ? 'activity' : 'activities' }} below.</p>
             <p v-else class="selection-hint">Three activities selected.</p>
-            <p v-if="selection.length > 1 && !store.parkHopper" class="hopper-hint">Your trip settings are not currently marked as park hopper.</p>
+            <p v-if="selection.filter(id => !PARK_BY_ID[id]?.miniGolf).length > 1 && !store.parkHopper" class="hopper-hint">Your trip settings are not currently marked as park hopper.</p>
           </div>
 
           <div class="activity-search">
@@ -375,7 +376,7 @@ onBeforeUnmount(() => {
                   >
                     <div class="sgroup__grid">
                       <button
-                        v-for="pid in group.ids"
+                        v-for="pid in group.ids.filter(id => group.key === 'mini-golf' || !PARK_BY_ID[id]?.miniGolf)"
                         :key="pid"
                         type="button"
                         class="tile"
@@ -407,6 +408,15 @@ onBeforeUnmount(() => {
                           <span class="tile__label">Custom</span>
                         </button>
                       </template>
+                    </div>
+                    <div v-if="(group.key === 'disney' || group.key === 'universal') && group.ids.some(id => PARK_BY_ID[id]?.miniGolf)" class="mini-golf-row">
+                      <p class="sgroup__label">Mini golf</p>
+                      <div class="sgroup__grid">
+                        <button v-for="pid in group.ids.filter(id => PARK_BY_ID[id]?.miniGolf)" :key="pid" type="button" class="tile" :class="{ 'tile--on': selection.includes(pid) }" :aria-pressed="selection.includes(pid)" :title="PARK_BY_ID[pid]?.name" @click="choose(pid)">
+                          <DayCircle :park-id="pid" :size="32" flat />
+                          <span class="tile__label">{{ PARK_BY_ID[pid]?.short }}</span>
+                        </button>
+                      </div>
                     </div>
                     <div v-if="group.key === 'off' && customOpen" class="custom-form">
                       <input v-model="customLabel" class="input input--sm" type="text" placeholder="e.g. Spa day, Golf" maxlength="24" autofocus />
@@ -706,6 +716,7 @@ onBeforeUnmount(() => {
   background: transparent;
   transition: transform 0.06s ease, background 0.12s ease;
 }
+.mini-golf-row { margin-top:10px; padding-top:9px; border-top:1px solid var(--warm-rule); }
 .tile--on {
   background: var(--tile-selected);
 }

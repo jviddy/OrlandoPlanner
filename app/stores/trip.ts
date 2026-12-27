@@ -71,7 +71,8 @@ const MON_FULL = [
 function countResort(days: Day[], resort: ResortKey, custom: CustomActivity[]): number {
   // The Off-park counter covers all activities outside the two ticket resorts.
   return days.filter(day => [day.parkId, day.secondParkId, day.thirdParkId].some(id => {
-    const group = resolvePark(id, custom)?.resort
+    const activity = resolvePark(id, custom)
+    const group = activity?.miniGolf ? 'off' : activity?.resort
     return resort === 'off' ? Boolean(group && group !== 'disney' && group !== 'universal') : group === resort
   })).length
 }
@@ -243,7 +244,7 @@ export const useTripStore = defineStore('orlando-trip', {
         list.push({
           id: `wrong-${dayIndex}-${item.id}`,
           tone: 'warn',
-          title: 'Reservation in the wrong park',
+          title: item.kind === 'dining' ? 'Meal location to check' : 'Activity location to check',
           body: `Day ${dayIndex + 1} · ${item.title} at ${parkName(item.parkId, this.customActivities)} — but this day is set to ${
             day.parkId
               ? [day.parkId, day.secondParkId, day.thirdParkId]
