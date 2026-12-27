@@ -26,6 +26,21 @@ describe('persisted trip payload', () => {
     expect(() => parsePersistedTripPayload({...snapshot,restaurantPreferences:[...restaurantPreferences,...restaurantPreferences]})).toThrow(/unique/)
   })
 
+  it('round trips dining plan and per-meal credits, without changing older trips', () => {
+    const trip = blank14DayTrip()
+    trip.diningPlan = { type: 'deluxe', nights: 7, guests: 4 }
+    trip.days[0]!.items.push({ id:'meal-ddp', title:'Breakfast', kind:'dining', time:'08:00', state:'idea', anchor:'plan', parkId:null, diningCredits:{ quick:4, table:0, snack:0, redeemed:false } })
+    const snapshot = snapshotTrip(trip)
+    expect(parsePersistedTripPayload(snapshot).diningPlan).toEqual(trip.diningPlan)
+    expect(parsePersistedTripPayload(snapshot).days[0]!.items[0]!.diningCredits).toEqual(trip.days[0]!.items[0]!.diningCredits)
+    const { diningPlan, ...legacy } = snapshot
+    expect(parsePersistedTripPayload(legacy).diningPlan).toBeNull()
+    expect(() => parsePersistedTripPayload({ ...snapshot, diningPlan: { ...diningPlan, nights: -1 } })).toThrow(/nights/)
+    const malformed = structuredClone(snapshot)
+    malformed.days[0]!.items[0]!.diningCredits!.quick = -1
+    expect(() => parsePersistedTripPayload(malformed)).toThrow(/invalid credit/)
+  })
+
   it('rejects transient and unknown fields', () => {
     const snapshot = snapshotTrip(blank14DayTrip()) as Record<string, unknown>
     expect(() => parsePersistedTripPayload({ ...snapshot, selectedDay: 2 })).toThrow(TripPayloadError)

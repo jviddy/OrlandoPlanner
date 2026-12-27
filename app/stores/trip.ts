@@ -53,6 +53,7 @@ function blankState(): TripState {
     partySize: null,
     days: [],
     restaurantPreferences: [],
+    diningPlan: null,
     customActivities: [],
     recovery: { removedDays: [], updatedAt: '' },
     selectedDay: null,
@@ -537,7 +538,7 @@ export const useTripStore = defineStore('orlando-trip', {
         day.note = source.note
         day.items = [
           ...day.items.filter((item) => item.anchor === 'date'),
-          ...sourceIdeas.map((item) => ({ ...item, id: uid() })),
+          ...sourceIdeas.map((item) => ({ ...item, id: uid(), ...(item.diningCredits ? { diningCredits: { ...item.diningCredits, redeemed: false } } : {}) })),
         ]
         this.sortDayItems(index)
       }
@@ -609,6 +610,7 @@ export const useTripStore = defineStore('orlando-trip', {
         state: partial.state,
         anchor: partial.anchor ?? (partial.kind === 'fixed' || partial.state === 'booked' ? 'date' : 'plan'),
         parkId: partial.parkId ?? null,
+        ...(partial.kind === 'dining' && partial.diningCredits ? { diningCredits: { ...partial.diningCredits } } : {}),
       })
       this.sortDayItems(index)
     },

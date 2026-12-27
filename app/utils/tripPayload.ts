@@ -1,5 +1,6 @@
 import type { CustomActivity } from '~/data/parks'
-import type { Day, DayItem, Flight, Stay, RestaurantPreference } from '~/types/trip'
+import { isDiningPlanType, validCreditCount, validDiningPlan } from '~/data/diningCredits'
+import type { Day, DayItem, Flight, Stay, RestaurantPreference, DiningPlanConfig, DiningCredits } from '~/types/trip'
 import { migratePersistedTrip, TRIP_SCHEMA_VERSION } from '~/utils/tripSchema'
 
 export type PersistedTripPayload = ReturnType<typeof migratePersistedTrip>
@@ -8,7 +9,7 @@ const ROOT_KEYS = [
   'version', 'tripId', 'created', 'setupMode', 'seedStrategy', 'name',
   'startDate', 'endDate', 'weekStart', 'hotels', 'ticketDays', 'parkHopper',
   'flights', 'carHire', 'confirmationNumber', 'bookingPhone', 'partySize',
-  'days', 'customActivities', 'recovery', 'restaurantPreferences',
+  'days', 'customActivities', 'recovery', 'restaurantPreferences', 'diningPlan',
 ] as const
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -70,9 +71,26 @@ function array(value: unknown, path: string, max: number): unknown[] {
   return value
 }
 
+function parseDiningPlan(value: unknown): DiningPlanConfig | null {
+  if (value == null) return null
+  const path = 'trip.diningPlan'
+  const plan = record(value, path)
+  exactKeys(plan, ['type', 'nights', 'guests'], path)
+  if (!isDiningPlanType(plan.type)) fail(path + '.type', 'is unsupported')
+  if (!validDiningPlan(plan.nights, plan.guests)) fail(path, 'requires 1–60 nights and 1–100 guests')
+  return { type: plan.type, nights: Number(plan.nights), guests: Number(plan.guests) }
+}
+function parseDiningCredits(value: unknown, path: string): DiningCredits | null {
+  if (value == null) return null
+  const credits = record(value, path)
+  exactKeys(credits, ['quick', 'table', 'snack', 'redeemed'], path)
+  if (!validCreditCount(credits.quick) || !validCreditCount(credits.table) || !validCreditCount(credits.snack) || typeof credits.redeemed !== 'boolean') fail(path, 'invalid credit counts or redemption status')
+  return { quick: credits.quick, table: credits.table, snack: credits.snack, redeemed: credits.redeemed }
+}
+
 function parseItem(value: unknown, path: string, used: Set<string>): DayItem {
   const item = record(value, path)
-  exactKeys(item, ['id', 'title', 'time', 'kind', 'state', 'anchor', 'parkId'], path)
+  exactKeys(item, ['id', 'title', 'time', 'kind', 'state', 'anchor', 'parkId', 'diningCredits'], path)
   const kind = item.kind
   if (kind !== 'dining' && kind !== 'fixed' && kind !== 'idea') fail(`${path}.kind`, 'is unsupported')
   const state = item.state
@@ -81,6 +99,8 @@ function parseItem(value: unknown, path: string, used: Set<string>): DayItem {
   if (anchor !== 'date' && anchor !== 'plan') fail(`${path}.anchor`, 'is unsupported')
   const time = string(item.time, `${path}.time`, 5)
   if (time && !TIME.test(time)) fail(`${path}.time`, 'must be HH:MM or empty')
+  const diningCredits = parseDiningCredits(item.diningCredits, path + '.diningCredits')
+  if (diningCredits && kind !== 'dining') fail(path + '.diningCredits', 'only dining items may have credits')
   return {
     id: id(item.id, `${path}.id`, used),
     title: string(item.title, `${path}.title`, 300),
@@ -89,6 +109,7 @@ function parseItem(value: unknown, path: string, used: Set<string>): DayItem {
     state,
     anchor,
     parkId: nullableString(item.parkId, `${path}.parkId`, 160),
+    ...(diningCredits ? { diningCredits } : {}),
   }
 }
 
@@ -210,6 +231,7 @@ export function parsePersistedTripPayload(value: unknown): PersistedTripPayload 
     partySize: trip.partySize != null ? (Number.isInteger(Number(trip.partySize)) && Number(trip.partySize) >= 0 && Number(trip.partySize) <= 100 ? Number(trip.partySize) : fail('trip.partySize', 'must be an integer from 0 to 100')) : null,
     days: array(trip.days, 'trip.days', 60).map((day, index) => parseDay(day, `trip.days[${index}]`, used)),
     restaurantPreferences: parseRestaurantPreferences(trip.restaurantPreferences),
+    diningPlan: parseDiningPlan(trip.diningPlan),
     customActivities: array(trip.customActivities, 'trip.customActivities', 100).map((activity, index) => parseCustomActivity(activity, `trip.customActivities[${index}]`, used)),
     recovery: {
       removedDays: array(recovery.removedDays, 'trip.recovery.removedDays', 120).map((day, index) => parseDay(day, `trip.recovery.removedDays[${index}]`, used)),

@@ -1,6 +1,7 @@
 import { addDays, diffDays, parseISO, toISO } from '~/composables/useDates'
 import { findAirport, parseRoute } from '~/data/airports'
-import type { Day, DayItem, Flight, Stay, TripState, RestaurantPreference } from '~/types/trip'
+import { isDiningPlanType, validCreditCount, validDiningPlan } from '~/data/diningCredits'
+import type { Day, DayItem, Flight, Stay, TripState, RestaurantPreference, DiningPlanConfig, DiningCredits } from '~/types/trip'
 
 export const TRIP_SCHEMA_VERSION = 3
 
@@ -31,9 +32,19 @@ function uniqueId(
   return next
 }
 
+function migrateDiningPlan(raw: any): DiningPlanConfig | null {
+  if (!raw || !isDiningPlanType(raw.type) || !validDiningPlan(raw.nights, raw.guests)) return null
+  return { type: raw.type, nights: raw.nights, guests: raw.guests }
+}
+function migrateDiningCredits(raw: any): DiningCredits | null {
+  if (!raw || !validCreditCount(raw.quick) || !validCreditCount(raw.table) || !validCreditCount(raw.snack) || typeof raw.redeemed !== 'boolean') return null
+  return { quick: raw.quick, table: raw.table, snack: raw.snack, redeemed: raw.redeemed }
+}
+
 function migrateItem(raw: any, used: Set<string>, makeId: IdFactory): DayItem {
   const kind = raw?.kind === 'fixed' || raw?.kind === 'idea' ? raw.kind : 'dining'
   const state = raw?.state === 'booked' ? 'booked' : 'idea'
+  const diningCredits = kind === 'dining' ? migrateDiningCredits(raw?.diningCredits) : null
   return {
     id: uniqueId(raw?.id, 'item', used, makeId),
     title: typeof raw?.title === 'string' ? raw.title : '',
@@ -47,6 +58,7 @@ function migrateItem(raw: any, used: Set<string>, makeId: IdFactory): DayItem {
           ? 'date'
           : 'plan',
     parkId: typeof raw?.parkId === 'string' ? raw.parkId : null,
+    ...(diningCredits ? { diningCredits } : {}),
   }
 }
 
@@ -146,6 +158,7 @@ export function migratePersistedTrip(raw: any, makeId: IdFactory = createStableI
       ? raw.days.map((day: unknown) => migrateDay(day, used, makeId))
       : [],
     restaurantPreferences: migrateRestaurantPreferences(raw?.restaurantPreferences),
+    diningPlan: migrateDiningPlan(raw?.diningPlan),
     customActivities: Array.isArray(raw?.customActivities) ? raw.customActivities : [],
     recovery: {
       removedDays: recoveryDays,
@@ -172,6 +185,7 @@ export function migratePersistedTrip(raw: any, makeId: IdFactory = createStableI
     | 'partySize'
     | 'days'
     | 'restaurantPreferences'
+    | 'diningPlan'
     | 'customActivities'
     | 'recovery'
   >
