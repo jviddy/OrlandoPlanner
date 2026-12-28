@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { toISO, todayUTC, addDays } from '~/composables/useDates'
 import { useServerTrip } from '~/composables/useServerTrip'
 
 useHead({ title: 'Orlando Trip Planner' })
 
 const store = useTripStore()
-const {toISO,todayUTC,addDays}=useDates()
+
 const reminders=computed(()=>store.days.flatMap(d=>d.items).filter(item=>item.state!=='booked'&&item.deadline&&item.deadline<=toISO(addDays(todayUTC(),7))).sort((a,b)=>a.deadline!.localeCompare(b.deadline!)))
 const { viewMode } = useViewMode()
 const shareSheetRef = ref<{ open: () => void } | null>(null)
