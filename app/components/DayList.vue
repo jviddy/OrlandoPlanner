@@ -13,17 +13,13 @@ function openDay(index: number) {
   navigateTo({ path: '/plan', query: { day: store.days[index]!.id } })
 }
 
-function selectDay(index: number) {
-  if (readOnly.value) openDay(index)
-  else store.openSheet(index)
-}
 </script>
 
 <template>
   <div class="daylist">
     <div v-for="(day, i) in store.days" :key="day.id" class="drow-wrap">
     <div class="drow">
-      <button type="button" class="drow__main" @click="selectDay(i)">
+      <button type="button" class="drow__main" @click="openDay(i)">
         <span class="drow__date">
           <span class="drow__dow">{{ dow(parseISO(day.date)) }}</span>
           <span class="drow__num">{{ dayCell(i).dateNumber }}</span>
@@ -46,10 +42,10 @@ function selectDay(index: number) {
       <button
         type="button"
         class="drow__open"
-        aria-label="Open day in Plan"
-        @click="openDay(i)"
+        v-if="!readOnly" aria-label="Change activities"
+        @click="store.openSheet(i)"
       >
-        <AppIcon name="arrowLeft" :size="14" />
+        <AppIcon name="pencil" :size="14" />
       </button>
     </div>
     <p v-if="day.note.trim()" class="drow__note"><AppIcon name="note" :size="15" /> <span>{{ day.note }}</span></p>
@@ -143,6 +139,6 @@ function selectDay(index: number) {
   color: var(--text-faint);
 }
 .drow__open :deep(svg) {
-  transform: scaleX(-1);
+  color:var(--c-navy);
 }
 </style>

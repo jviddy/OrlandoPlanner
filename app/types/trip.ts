@@ -23,7 +23,15 @@ export interface DiningCredits {
   redeemed: boolean
 }
 
+export interface AttractionWish {
+  title: string
+  location: string
+  priority: 'must' | 'want' | 'maybe'
+}
 export interface DayItem {
+  deadline?: string
+  reference?: string
+  duration?: number
   id: string
   title: string
   /** 'HH:MM' 24h, or '' for "no time yet". */
@@ -148,6 +156,7 @@ export interface TripState {
 
   days: Day[]
   /** Optional on older trip data; migrated to an empty list. */
+  wishes?: AttractionWish[]
   restaurantPreferences?: RestaurantPreference[]
   diningPlan?: DiningPlanConfig | null
 

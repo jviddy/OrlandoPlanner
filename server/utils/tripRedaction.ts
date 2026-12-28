@@ -21,6 +21,7 @@ const SENSITIVE_ROOT_KEYS: readonly string[] = [
 
 /** Day-item-level fields to redact for low-privilege viewers. */
 const SENSITIVE_ITEM_KEYS: readonly string[] = [
+  'reference',
   'diningCredits', // party-level meal allocations
 ]
 

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { timeline } from '~/utils/timeline'
+import { findPlace } from '~/data/places'
+import { destinationName } from '~/data/disneyTransport'
 import { parkName, resolvePark } from '~/data/parks'
 import { formatRoute } from '~/data/airports'
 import { parseISO, useDates } from '~/composables/useDates'
@@ -19,6 +22,9 @@ const activity = computed(() =>
 )
 const hotels = computed(() => store.hotelsForDate(day.value.date))
 const flights = computed(() => store.flights.filter((flight) => flight.date === day.value.date))
+const stops = computed(()=>timeline([...day.value.items,...flights.value.map(f=>({
+  id:f.id, title:formatRoute(f.fromCode,f.toCode)||f.route||'Flight', kind:'fixed' as const, state:'booked' as const, time:f.departTime, anchor:'date' as const
+}))], flights.value.length ? '' : findPlace('hotel',hotels.value[0] || '')?.id))
 const locationWarnings = computed(() => day.value.items.filter(
   (item) => item.parkId && ![day.value.parkId, day.value.secondParkId, day.value.thirdParkId].includes(item.parkId),
 ))
@@ -66,9 +72,9 @@ onMounted(() => void ensureCrowdsLoaded())
       >Predicted crowd · {{ crowdScope }} · {{ crowd.label }} · {{ crowd.score }}/{{ crowd.max }}</span>
     </section>
 
-    <div v-if="hotels.length || flights.length" class="plan-card__anchors">
+    <div v-if="hotels.length" class="plan-card__anchors">
       <div v-for="hotel in hotels" :key="hotel" class="plan-card__hotel"><AppIcon name="bed" :size="14" /><SavedPlace :name="hotel" kind="hotel" /></div>
-      <p v-for="flight in flights" :key="flight.id"><AppIcon name="plane" :size="14" /> {{ formatRoute(flight.fromCode, flight.toCode) || flight.route || 'Flight' }}<span v-if="flight.departTime"> · {{ time12(flight.departTime) }}</span></p>
+
     </div>
 
     <div v-if="locationWarnings.length" class="plan-card__warning" role="status">
@@ -80,15 +86,23 @@ onMounted(() => void ensureCrowdsLoaded())
       </div>
     </div>
 
+    <SwapDays v-if="!readOnly && store.days.length>1" :index="index" />
     <section class="plan-card__details">
-      <span class="group-label">Bookings & ideas</span>
-      <p v-if="!day.items.length" class="plan-card__empty">Nothing added yet</p>
-      <div v-for="item in day.items" :key="item.id" class="plan-card__item">
-        <time>{{ item.time ? time12(item.time) : 'Any time' }}</time><SavedPlace v-if="item.kind === 'dining'" :name="item.title" kind="restaurant" /><span v-else>{{ item.title }}</span><div class="plan-card__item-actions">
+      <div class="timeline-head"><span class="group-label">Daily timeline</span><NuxtLink to="/transport">Disney transport ↗</NuxtLink></div>
+      <p v-if="!stops.length" class="plan-card__empty">Add a meal, booking or idea to start your timeline.</p>
+      <template v-for="{item,route,origin,to,tight} in stops" :key="item.id">
+        <NuxtLink v-if="route" class="journey" :to="{path:'/transport', query:{from:origin,to}}">
+          {{ destinationName(origin) }} → {{ destinationName(to) }} · {{ route.legs.map(l=>l.mode).join(' + ') }} · est. {{ route.min }}–{{ route.max }} min
+        </NuxtLink>
+        <p v-if="tight" class="tight">Check timing. The previous activity or transfer may overlap.</p>
+        <div class="plan-card__item">
+        <time>{{ item.time ? time12(item.time) : 'Flexible' }}<small v-if="item.duration">{{ item.duration }} min</small></time><SavedPlace v-if="item.kind === 'dining'" :name="item.title" kind="restaurant" /><span v-else>{{ item.title }}</span><div class="plan-card__item-actions">
           <small v-if="item.anchor === 'date'">Fixed</small>
           <button v-if="item.kind === 'dining' && !readOnly" type="button" :aria-label="'Remove '+item.title+' from plan'" @click.stop="removeMeal(item.id)">Remove</button>
         </div>
       </div>
+      </template>
+      <NuxtLink v-if="!readOnly" :to="{path:'/attractions',query:{day:day.id}}">+ Schedule an attraction</NuxtLink>
     </section>
 
     <section v-if="day.note.trim() || !readOnly" class="plan-card__notes">
@@ -135,7 +149,13 @@ onMounted(() => void ensureCrowdsLoaded())
 .plan-card__item span { color:var(--text); font-weight:600; }
 .plan-card__item small { padding:3px 6px; border-radius:var(--r-pill); background:#eef0f3; color:var(--text-faint); font-size:9px; font-weight:700; text-transform:uppercase; }
 .plan-card__notes-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.plan-card__note { display:none; padding:10px 12px; border-left:3px solid var(--warm-border); color:var(--text-muted); font-size:12px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
+.timeline-head { display:flex;align-items:center;justify-content:space-between }
+.plan-card__details a {color:var(--c-navy);font-size:12px;font-weight:700}
+.plan-card__details .journey {background:#eef5fb;padding:8px 10px;border-radius:8px;line-height:1.5}
+.tight {font-size:12px;color:var(--warn-ink)}
+.plan-card__item {border-left:2px solid #ccddef;padding:8px 0 8px 10px}
+.plan-card__item time small {display:block;margin-top:4px}
+.plan-card__note { display:block; padding:10px 12px; border-left:3px solid var(--warm-border); color:var(--text-muted); font-size:12px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
 @media (min-width:760px) { .plan-card__note { display:block; } }
 .plan-card__actions { display:grid; grid-template-columns:auto auto auto minmax(0, 1fr); gap:6px; margin-top:auto; padding-top:13px; border-top:1px solid var(--warm-rule); }
 .plan-card__actions button { padding:8px; border-radius:9px; background:#f2f4f9; color:var(--c-navy); font-size:11px; font-weight:800; }

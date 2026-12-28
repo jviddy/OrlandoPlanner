@@ -21,9 +21,6 @@ const colDow = computed(() => {
   return Array.from({ length: 7 }, (_, i) => DOW_FROM_SUNDAY[(anchor + i) % 7]!)
 })
 
-let pressTimer: ReturnType<typeof setTimeout> | undefined
-let longFired = false
-
 const popIndex = ref<number | null>(null)
 watch(
   () => store.justSet,
@@ -42,24 +39,6 @@ function openDay(index: number) {
   navigateTo({ path: '/plan', query: { day: store.days[index]!.id } })
 }
 
-function start(index: number) {
-  longFired = false
-  clearTimeout(pressTimer)
-  pressTimer = setTimeout(() => {
-    longFired = true
-    openDay(index)
-  }, 400)
-}
-function end(index: number) {
-  clearTimeout(pressTimer)
-  if (!longFired) {
-    if (readOnly.value) openDay(index)
-    else store.openSheet(index)
-  }
-}
-function cancel() {
-  clearTimeout(pressTimer)
-}
 </script>
 
 <template>
@@ -79,14 +58,7 @@ function cancel() {
             type="button"
             class="cell"
             :aria-label="`Day ${cell + 1}`"
-            @pointerdown="start(cell)"
-            @pointerup="end(cell)"
-            @pointerleave="cancel"
-            @pointercancel="cancel"
-            @click.prevent
-            @contextmenu.prevent
-            @keydown.enter.prevent="readOnly ? openDay(cell) : store.openSheet(cell)"
-            @keydown.space.prevent="readOnly ? openDay(cell) : store.openSheet(cell)"
+            @click="openDay(cell)"
           >
             <span class="cell__dow">{{ colDow[ci] }}</span>
             <DayCircle
@@ -116,6 +88,7 @@ function cancel() {
               {{ dayCell(cell).hotel }}
             </span>
           </button>
+          <button v-if="!readOnly" class="assign" type="button" :aria-label="'Change activities for day '+(cell+1)" @click="store.openSheet(cell)">{{ dayCell(cell).parkId ? 'Edit' : '+ Set' }}</button>
           <div v-if="store.days[cell]?.note.trim()" class="cell-note"><DayNotes :day-id="store.days[cell]!.id" :read-only="readOnly" icon-only /></div>
           </div>
         </template>
@@ -167,7 +140,7 @@ function cancel() {
   align-items: center;
   gap: 3px;
   padding: 2px 0;
-  touch-action: none;
+  justify-items:center; grid-template-columns:minmax(0,1fr);
   border-radius: 12px;
 }
 .cell--blank {
@@ -233,4 +206,6 @@ function cancel() {
   text-align: center;
   margin-top: 1px;
 }
+.assign{color:var(--c-navy);font-weight:700;font-size:11px;min-height:32px;width:100%;border-radius:9px;background:#f2f6fc}
+@media(min-width:760px){.cell__short{font-size:11px;height:auto;white-space:normal}.cell{grid-template-rows:14px 42px auto 1fr 13px}.cell__item,.cell__hotel{font-size:10px}.week__grid{gap:8px;padding:12px}}
 </style>

@@ -58,7 +58,7 @@ function fixAlert(dayIndex: number | undefined) {
           <CounterRow />
           <TripNav active="overview" />
           <div class="ov-head__links">
-            <NuxtLink to="/templates?reapply=1">Fill unset days from a starting shape →</NuxtLink>
+            <NuxtLink to="/templates?reapply=1">Suggest plans for empty days →</NuxtLink>
             <NuxtLink to="/when-to-go">Find the best time to travel →</NuxtLink>
           </div>
         </header>
@@ -101,7 +101,7 @@ function fixAlert(dayIndex: number | undefined) {
 
           <div class="hint">
             <AppIcon name="info" :size="15" />
-            <span>Tap a circle to set the day. Press and hold to open it.</span>
+            <span>Tap a day to see its itinerary.</span>
           </div>
         </div>
       </template>
