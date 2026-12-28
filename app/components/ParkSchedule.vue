@@ -7,7 +7,12 @@ const props = defineProps<{ park: string; date: string }>()
 const supported = Object.hasOwn(ids, props.park) && /^202[6-9]-/.test(props.date)
 const events = parkEvents(props.park, props.date)
 const { data, pending } = useAsyncData('hours-'+props.park+'-'+props.date,
-  () => $fetch('/api/park-hours', {query:{park:props.park,date:props.date}}),
+  async (): Promise<{ lines: string[]; regular: boolean; offline: boolean; asOf?: string }> => {
+    const query = new URLSearchParams({park:props.park, date:props.date})
+    const response = await fetch('/api/park-hours?' + query)
+    if (!response.ok) throw new Error('Hours unavailable')
+    return response.json()
+  },
   {server:false, immediate:supported, dedupe:'defer'})
 </script>
 
