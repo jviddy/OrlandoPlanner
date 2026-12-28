@@ -1,0 +1,30 @@
+name: Park forecasts
+on:
+  workflow_dispatch:
+    inputs:
+      parks:
+        description: Space separated park IDs (leave empty for all)
+        required: false
+        default: 'mk ep hs ak usf ioa eu'
+permissions:
+  contents: read
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Refresh and forecast
+        env:
+          PARKS: ${{ inputs.parks }}
+        run: |
+          read -ra ids <<< "$PARKS"
+          node --experimental-strip-types scripts/forecast.mjs "${ids[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: park-forecast
+          path: park-forecast.json
+          retention-days: 7

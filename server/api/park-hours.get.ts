@@ -1,3 +1,4 @@
+import {forecast,historyMonths} from '../../shared/parkForecast'
 import ids from '../../shared/parkIds.json'
 import fallback from '../data/parkSnapshot.json'
 
@@ -18,6 +19,14 @@ export default defineEventHandler(async event => {
   const id = ids[park as keyof typeof ids]
   const feed = await monthFor(id,date.slice(0,7)).catch(()=>null)
   const entries = feed?.filter(row=>row.date===date) ?? backup.snapshot?.[park+'-'+date] ?? []
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(new Date())
+  let estimate=null
+  if(date>=today && Date.parse(date)<=Date.parse(today)+400*86400000 && !entries.some(e=>e.type==='CLOSED')){
+    const complete=entries.some(e=>e.type==='OPERATING')
+    const months=complete ? [] : historyMonths(date,today)
+    const past=await Promise.all(months.map(month=>monthFor(id,month).catch(()=>[])))
+    estimate=forecast(park,date,today,past.flat(),entries)
+  }
   const lines = entries.map(row=>{
     const start = row.openingTime?.match(/T(\d\d:\d\d)/)?.[1]
     const end = row.closingTime?.match(/T(\d\d:\d\d)/)?.[1]
@@ -25,6 +34,6 @@ export default defineEventHandler(async event => {
     const label = row.type==='OPERATING' ? 'Park hours' : row.description || (row.type==='TICKETED_EVENT' ? 'Ticketed event' : 'Extra hours')
     return start && end ? label+' · '+start+'–'+end : row.description || ''
   }).filter(Boolean)
-  return { lines, regular: entries.some(e=>e.type==='CLOSED'||(e.type==='OPERATING' && e.openingTime && e.closingTime)),
+  return { lines, estimate, regular: entries.some(e=>e.type==='CLOSED'||(e.type==='OPERATING' && e.openingTime && e.closingTime)),
     offline: !feed, asOf: !feed && entries.length ? backup.asOf : undefined }
 })

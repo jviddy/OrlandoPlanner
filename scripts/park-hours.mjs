@@ -11,9 +11,11 @@ const resorts = [
 ]
 const ids = JSON.parse(readFileSync('shared/parkIds.json', 'utf8'))
 const snapshot = {}
+const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(new Date())
+const [year,month] = today.split('-').map(Number)
 const jobs = []
 for (const resort of resorts) {
-  for (let m = 0; m <= 12; m++) jobs.push([resort, new Date(Date.UTC(2026,11+m,1)).toISOString().slice(0,7)])
+  for (let m = 0; m <= 14; m++) jobs.push([resort, new Date(Date.UTC(year,month-1+m,1)).toISOString().slice(0,7)])
 }
 let failures = 0
 async function refresh([resort, month]) {
@@ -45,4 +47,4 @@ for (const park of Object.keys(ids)) {
   console.log('Park hours',park,dates.length,dates.at(-1) ?? 'no snapshot')
 }
 console.log('Schedule requests failed:',failures)
-if (Object.keys(snapshot).length) writeFileSync('server/data/parkSnapshot.json',JSON.stringify({asOf:new Date().toISOString().slice(0,10),snapshot}))
+if (Object.keys(snapshot).length) writeFileSync('server/data/parkSnapshot.json',JSON.stringify({asOf:today,snapshot}))
