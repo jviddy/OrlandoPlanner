@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "nuxt dev",
-    "build": "nuxt build",
+    "build": "node scripts/park-hours.mjs && nuxt build",
     "test": "vitest run",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
