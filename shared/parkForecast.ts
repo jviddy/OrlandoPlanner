@@ -93,6 +93,7 @@ export function historyMonths(date:string,today:string){
       if(month<=today.slice(0,7))months.add(month)
     }
   }
+  for(let m=1;m<=Number(today.slice(5,7));m++)months.add(today.slice(0,5)+String(m).padStart(2,'0'))
   for(const n of [0,30,60])months.add(iso(Date.parse(today)-n*day).slice(0,7))
   return [...months]
 }
@@ -109,9 +110,9 @@ export function forecast(park:string,date:string,today:string,history:ScheduleRo
     if(!d || d>=today || !start || !end || row.type!=='OPERATING' || new Date(d).getUTCDay()!==weekday)continue
     const age=(Date.parse(today)-Date.parse(d))/day
     const gap=Math.abs(Date.parse(d)-analogue(date,+d.slice(0,4)))/day
-    if(age>1461 || (gap>14 && age>60))continue
+    if(age>1461 || (gap>14 && age>60 && d.slice(0,4)!==today.slice(0,4)))continue
     const seasonal=gap<=14
-    const weight=seasonal ? (15-gap)/(1+age/730) : 1.5
+    const weight=seasonal ? (15-gap)/(1+age/730) : age<=60 ? 1.5 : 0.2
     const party=nights.has(d)||(park==='usf' && end>='16:00' && end<='18:00')
     samples.set(d,{hours:start+'–'+end,weight,party,seasonal})
   }

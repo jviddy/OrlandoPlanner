@@ -24,8 +24,12 @@ export default defineEventHandler(async event => {
   if(date>=today && Date.parse(date)<=Date.parse(today)+400*86400000 && !entries.some(e=>e.type==='CLOSED')){
     const complete=entries.some(e=>e.type==='OPERATING')
     const months=complete ? [] : historyMonths(date,today)
-    const past=await Promise.all(months.map(month=>monthFor(id,month).catch(()=>[])))
-    estimate=forecast(park,date,today,past.flat(),entries)
+    const past:Entry[]=[]
+    for(let i=0;i<months.length;i+=4){
+      const batch=await Promise.all(months.slice(i,i+4).map(month=>month===date.slice(0,7) ? feed ?? [] : monthFor(id,month).catch(()=>[])))
+      past.push(...batch.flat())
+    }
+    estimate=forecast(park,date,today,past,entries)
   }
   const lines = entries.map(row=>{
     const start = row.openingTime?.match(/T(\d\d:\d\d)/)?.[1]

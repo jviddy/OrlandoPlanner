@@ -18,3 +18,9 @@ it('never overwrites regular hours, closures or adds future training data',()=>{
  expect(forecast('mk',date,'2025-09-01',history,[])).toBeNull()
  expect(historyMonths('2027-03-28',today)).toContain('2025-04')
 })
+it('includes year-to-date schedules but excludes the target and future dates',()=>{
+ const past={...history[0]!,date:'2026-01-02'}
+ expect(historyMonths(date,today)).toContain('2026-01')
+ const result=forecast('mk',date,today,[...history,past,{...past,date}],[])
+ expect(result?.samples).toBe(6)
+})
