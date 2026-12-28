@@ -15,8 +15,37 @@ const { dayCell } = useDayCell()
 const { dowDayMon, parseISO } = useDates()
 const board = ref<HTMLElement | null>(null)
 const detailEditor = ref<{ index: number; action: 'meal' | 'booking' | 'idea' | 'edit' } | null>(null)
-const dayTransition = ref<'day-next' | 'day-previous'>('day-next')
+const drag = ref(0)
+const direction = ref(1)
+const mobileDays = computed(() => {
+  const current = selectedIndex.value
+  const neighbour = current + (drag.value < 0 ? 1 : -1)
+  return drag.value && store.days[neighbour] ? [current, neighbour] : [current]
+})
 let swipeStart: SwipePoint | null = null
+let horizontal = false
+function cancelSwipe() {
+  swipeStart = null
+  horizontal = false
+  drag.value = 0
+}
+function moveDaySwipe(event: TouchEvent) {
+  const touch = event.touches[0]
+  if (!swipeStart) return
+  if (!touch || event.touches.length !== 1) return cancelSwipe()
+  const dx = touch.clientX - swipeStart.x
+  const dy = touch.clientY - swipeStart.y
+  if (!horizontal) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return
+    if (Math.abs(dx) < Math.abs(dy) * 1.25) return cancelSwipe()
+    horizontal = true
+  }
+  direction.value = dx < 0 ? 1 : -1
+  const width = (event.currentTarget as HTMLElement).clientWidth
+  drag.value = store.days[selectedIndex.value + direction.value]
+    ? Math.max(-width, Math.min(width, dx))
+    : Math.sign(dx) * Math.min(28, Math.abs(dx) / 5)
+}
 const nextUnsetIndex = computed(() => {
   for (let offset = 1; offset < store.days.length; offset++) {
     const index = (selectedIndex.value + offset) % store.days.length
@@ -33,7 +62,8 @@ function routeIndex(): number {
 function select(index: number) {
   const day = store.days[index]
   if (!day) return
-  if (index !== selectedIndex.value) dayTransition.value = index > selectedIndex.value ? 'day-next' : 'day-previous'
+  cancelSwipe()
+  if (index !== selectedIndex.value) direction.value = index > selectedIndex.value ? 1 : -1
   store.selectDay(index)
   router.replace({ path: '/plan', query: { day: day.id } })
 }
@@ -42,18 +72,25 @@ function isInteractiveTarget(target: EventTarget | null) {
 }
 function startDaySwipe(event: TouchEvent) {
   const touch = event.touches[0]
-  swipeStart = touch && !isInteractiveTarget(event.target)
+  cancelSwipe()
+  swipeStart = event.touches.length === 1 && touch && !isInteractiveTarget(event.target)
     ? { x: touch.clientX, y: touch.clientY, at: Date.now() }
     : null
 }
 function finishDaySwipe(event: TouchEvent) {
   const touch = event.changedTouches[0]
   const start = swipeStart
-  swipeStart = null
+  const distance = drag.value
+  cancelSwipe()
   if (!start || !touch) return
-  const direction = horizontalSwipeDirection(start, { x: touch.clientX, y: touch.clientY, at: Date.now() })
-  if (!direction) return
-  select(selectedIndex.value + direction)
+  if (Math.abs(distance) > (event.currentTarget as HTMLElement).clientWidth * 0.35) {
+    select(selectedIndex.value + (distance < 0 ? 1 : -1))
+    return
+  }
+  // Let a deliberate long drag complete even when it exceeds the flick timeout.
+  const step = horizontalSwipeDirection(start, { x: touch.clientX, y: touch.clientY, at: Date.now() })
+  if (!step) return
+  select(selectedIndex.value + step)
 }
 function openDetails(index: number, action: 'meal' | 'booking' | 'idea' | 'edit' = 'edit') {
   if (readOnly.value) return
@@ -115,15 +152,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onPlanKeydown))
           <TripNav active="plan" />
         </header>
         <PlanDateRail :selected-index="selectedIndex" @select="select" />
-        <div class="plan-mobile scroll" @touchstart.passive="startDaySwipe" @touchend="finishDaySwipe" @touchcancel="swipeStart = null">
-          <Transition :name="dayTransition" mode="out-in">
-            <PlanDayCard :key="selectedDay.id" :index="selectedIndex" selected :read-only="readOnly" @change="store.openSheet(selectedIndex)" @add-meal="openDetails(selectedIndex, 'meal')" @add-booking="openDetails(selectedIndex, 'booking')" @add-idea="openDetails(selectedIndex, 'idea')" @edit-details="openDetails(selectedIndex)" />
-          </Transition>
-          <div class="plan-mobile__steps">
-            <button type="button" :disabled="selectedIndex === 0" @click="select(selectedIndex - 1)">← Previous</button>
-            <button type="button" :disabled="selectedIndex === store.days.length - 1" @click="select(selectedIndex + 1)">Next →</button>
+        <TransitionGroup tag="div" name="slide" class="plan-mobile"
+          :class="{ dragging: drag !== 0 }" :style="{ '--direction': direction }"
+          @touchstart.passive="startDaySwipe" @touchmove.passive="moveDaySwipe"
+          @touchend="finishDaySwipe" @touchcancel="cancelSwipe">
+          <div v-for="i in mobileDays" :key="store.days[i]!.id" class="day-slide scroll"
+            :inert="i !== selectedIndex" :style="{ '--offset': (i - selectedIndex) * 100 + '%', '--drag': drag + 'px' }">
+            <PlanDayCard :index="i" selected :read-only="readOnly" @change="store.openSheet(i)" @add-meal="openDetails(i, 'meal')" @add-booking="openDetails(i, 'booking')" @add-idea="openDetails(i, 'idea')" @edit-details="openDetails(i)" />
+            <div class="plan-mobile__steps">
+              <button type="button" :disabled="i === 0" @click="select(i - 1)">← Previous</button>
+              <button type="button" :disabled="i === store.days.length - 1" @click="select(i + 1)">Next →</button>
+            </div>
           </div>
-        </div>
+        </TransitionGroup>
         <div ref="board" class="plan-board" aria-label="Trip plan board">
           <div class="day-options">
             <button type="button" v-for="(day,i) in store.days" :key="day.id" class="day-option" :class="{current:i===selectedIndex}" :aria-current="i===selectedIndex?'date':undefined" @click="select(i)">
@@ -152,16 +193,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onPlanKeydown))
 .plan-head__actions a { color:var(--c-navy); font-size:11px; font-weight:700; }
 .plan-head__trip button { flex:none; padding:8px 10px; border-radius:var(--r-pill); background:var(--c-navy); color:#fff; font-size:11px; font-weight:700; }
 .plan-head__readonly { margin-top:7px; padding:7px 10px; border-radius:8px; background:#eef3fc; color:var(--text-muted); font-size:11px; }
-.plan-mobile { padding:4px 14px 90px; touch-action:pan-y; }
+.plan-mobile { position:relative; flex:1; min-height:0; overflow:clip; touch-action:pan-y pinch-zoom; }
+.day-slide {
+  position:absolute; inset:0; touch-action:pan-y pinch-zoom; padding:4px 14px 90px;
+  transform:translate3d(calc(var(--offset) + var(--drag)),0,0);
+  transition:transform .26s cubic-bezier(.22,.7,.25,1);
+}
+/* Positions are already animated by transform. Skip Vue's list reordering animation. */
+.day-slide.slide-move, .dragging .day-slide { transition:none; }
+.plan-mobile:not(.dragging) .slide-enter-from { transform:translateX(calc(100% * var(--direction))); }
+.slide-leave-active { pointer-events:none; }
+.day-slide.slide-leave-to { transform:translateX(calc(-100% * var(--direction))); }
+/* Cancelled swipe: return the preview to its own side. */
+.day-slide[inert].slide-leave-to { transform:translateX(var(--offset)); }
+@media (prefers-reduced-motion: reduce) { .day-slide { transition:none; } }
 .plan-mobile :deep(.plan-card) { margin-inline:auto; }
 .plan-mobile__steps { display:flex; justify-content:space-between; gap:10px; width:min(100%, 420px); margin:12px auto 0; }
 .plan-mobile__steps button { padding:10px; color:var(--c-navy); font-size:12px; font-weight:700; }
 .plan-mobile__steps button:disabled { color:var(--text-dim); }
 .plan-board { display:none; }
-.day-next-enter-active,.day-next-leave-active,.day-previous-enter-active,.day-previous-leave-active { transition:opacity .18s ease, transform .18s ease; }
-.day-next-enter-from,.day-previous-leave-to { opacity:0; transform:translateX(16px); }
-.day-next-leave-to,.day-previous-enter-from { opacity:0; transform:translateX(-16px); }
-@media (prefers-reduced-motion: reduce) { .day-next-enter-active,.day-next-leave-active,.day-previous-enter-active,.day-previous-leave-active { transition:none; } }
 @media (min-width:760px) {
   .plan-page { max-width:none; }
   .plan-head { padding-inline:24px; }
