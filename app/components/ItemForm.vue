@@ -27,6 +27,7 @@ const store = useTripStore()
 const otherParkOptions = computed(() => [...PARKS, ...store.customActivities])
 
 const title = ref(props.item?.title ?? '')
+const duration = ref(props.item?.duration ?? 0)
 const time = ref(props.item?.time ?? '')
 const state = ref<DayItem['state']>(props.item?.state ?? 'idea')
 const otherPark = ref<string>(props.item?.parkId ?? '')
@@ -64,6 +65,7 @@ function submit() {
   emit('save', {
     title: matchedRestaurant.value?.name ?? title.value.trim(),
     time: time.value,
+    duration: Number(duration.value) || 0,
     kind: props.kind,
     state: state.value,
     anchor: props.kind === 'fixed' || state.value === 'booked' ? 'date' : 'plan',
@@ -122,6 +124,7 @@ function submit() {
       </label>
     </div>
 
+    <label class="field"><span>Duration in minutes (optional)</span><input v-model.number="duration" type="number" min="0" max="1440" class="input input--sm" /></label>
     <label v-if="!matchedRestaurant" class="field">
       <span>Park or activity (optional)</span>
       <select v-model="otherPark" class="input input--sm">

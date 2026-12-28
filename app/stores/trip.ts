@@ -52,6 +52,7 @@ function blankState(): TripState {
     bookingPhone: '',
     partySize: null,
     days: [],
+    wishes: [],
     restaurantPreferences: [],
     diningPlan: null,
     customActivities: [],
@@ -497,6 +498,27 @@ export const useTripStore = defineStore('orlando-trip', {
       this.justSet = index
     },
     /** Copy the movable plan while leaving date-fixed bookings on their original dates. */
+    swapDays(a: number, b: number) {
+      const left = this.days[a], right = this.days[b]
+      if (!left || !right || a === b) return
+      const snapshot = (day: Day) => ({
+        dayId: day.id, parkId: day.parkId, secondParkId: day.secondParkId,
+        thirdParkId: day.thirdParkId, note: day.note, items: day.items.map(item => ({...item})),
+      })
+      const first = snapshot(left), second = snapshot(right)
+      this.undo = { label: 'Swapped days ' + (a+1) + ' and ' + (b+1), days: [first, second] }
+      const movable = (item: DayItem) => item.anchor === 'plan' && item.state !== 'booked' && !item.diningCredits?.redeemed
+      const apply = (day: Day, source: ReturnType<typeof snapshot>, index: number) => {
+        day.parkId = source.parkId
+        day.secondParkId = source.secondParkId
+        day.thirdParkId = source.thirdParkId
+        day.note = source.note
+        day.items = [...day.items.filter(item => !movable(item)), ...source.items.filter(movable)]
+        this.sortDayItems(index)
+      }
+      apply(left, second, a)
+      apply(right, first, b)
+    },
     copyDayPlan(sourceIndex: number, targetIndex: number) {
       this.copyDayPlanToMany(sourceIndex, [targetIndex])
       if (this.undo) this.undo.label = `Copied plan to day ${targetIndex + 1}`
@@ -574,7 +596,7 @@ export const useTripStore = defineStore('orlando-trip', {
 
     setDayNote(index: number, note: string) {
       const day = this.days[index]
-      if (day) day.note = note
+      if (day) { this.undo = null; day.note = note }
     },
 
     openSheet(index: number) {
@@ -602,6 +624,7 @@ export const useTripStore = defineStore('orlando-trip', {
     ) {
       const day = this.days[index]
       if (!day) return
+      this.undo = null
       day.items.push({
         id: partial.id ?? uid(),
         title: partial.title,
@@ -609,6 +632,9 @@ export const useTripStore = defineStore('orlando-trip', {
         kind: partial.kind,
         state: partial.state,
         anchor: partial.anchor ?? (partial.kind === 'fixed' || partial.state === 'booked' ? 'date' : 'plan'),
+        ...(partial.duration ? {duration:partial.duration} : {}),
+        ...(partial.deadline ? {deadline:partial.deadline} : {}),
+        ...(partial.reference ? {reference:partial.reference} : {}),
         parkId: partial.parkId ?? null,
         ...(partial.kind === 'dining' && partial.diningCredits ? { diningCredits: { ...partial.diningCredits } } : {}),
       })
@@ -617,12 +643,13 @@ export const useTripStore = defineStore('orlando-trip', {
     updateItem(index: number, itemId: string, patch: Partial<DayItem>) {
       const item = this.days[index]?.items.find((i) => i.id === itemId)
       if (!item) return
+      this.undo = null
       Object.assign(item, patch)
       this.sortDayItems(index)
     },
     removeItem(index: number, itemId: string) {
       const day = this.days[index]
-      if (day) day.items = day.items.filter((i) => i.id !== itemId)
+      if (day) { this.undo = null; day.items = day.items.filter((i) => i.id !== itemId) }
     },
     /** Timed items ascending, untimed items after, stable otherwise. */
     sortDayItems(index: number) {

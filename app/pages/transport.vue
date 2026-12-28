@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { DISNEY_DESTINATIONS, TRANSPORT_SOURCES, destinationName, travelBetween } from '~/data/disneyTransport'
 useHead({title:'Disney travel matrix · Orlando Planner'})
-const from=ref('mk')
-const to=ref('ep')
+const params=useRoute().query
+const initial=(id:unknown,fallback:string)=>typeof id==='string' && DISNEY_DESTINATIONS.some(d=>d.id===id) ? id : fallback
+const from=ref(initial(params.from,'mk'))
+const to=ref(initial(params.to,'ep'))
 const query=ref('')
 const destinations=DISNEY_DESTINATIONS
 const groups=[...new Set(destinations.map(d=>d.group))]

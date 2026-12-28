@@ -41,6 +41,14 @@ describe('persisted trip payload', () => {
     expect(() => parsePersistedTripPayload(malformed)).toThrow(/invalid credit/)
   })
 
+  it('persists wishlist choices, durations and booking details',()=>{
+    const trip=blank14DayTrip()
+    trip.wishes=[{title:'Ride',location:'mk',priority:'must'}]
+    trip.days[0]!.items.push({id:'ref-test',kind:'fixed',state:'booked',anchor:'date',parkId:null,time:'10:00',duration:60,reference:'ABC',deadline:'2027-01-01',title:'Tour'})
+    const parsed=parsePersistedTripPayload(snapshotTrip(trip))
+    expect(parsed.wishes).toEqual(trip.wishes)
+    expect(parsed.days[0]?.items).toEqual(trip.days[0]?.items)
+  })
   it('rejects transient and unknown fields', () => {
     const snapshot = snapshotTrip(blank14DayTrip()) as Record<string, unknown>
     expect(() => parsePersistedTripPayload({ ...snapshot, selectedDay: 2 })).toThrow(TripPayloadError)

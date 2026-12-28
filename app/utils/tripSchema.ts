@@ -58,6 +58,9 @@ function migrateItem(raw: any, used: Set<string>, makeId: IdFactory): DayItem {
           ? 'date'
           : 'plan',
     parkId: typeof raw?.parkId === 'string' ? raw.parkId : null,
+    ...(typeof raw?.deadline === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.deadline) ? { deadline: raw.deadline } : {}),
+    ...(typeof raw?.reference === 'string' && raw.reference ? { reference: raw.reference.slice(0,120) } : {}),
+    ...(Number.isInteger(raw?.duration) && raw.duration > 0 && raw.duration <= 1440 ? { duration: Number(raw.duration) } : {}),
     ...(diningCredits ? { diningCredits } : {}),
   }
 }
@@ -157,6 +160,7 @@ export function migratePersistedTrip(raw: any, makeId: IdFactory = createStableI
     days: Array.isArray(raw?.days)
       ? raw.days.map((day: unknown) => migrateDay(day, used, makeId))
       : [],
+    wishes: migrateWishes(raw?.wishes),
     restaurantPreferences: migrateRestaurantPreferences(raw?.restaurantPreferences),
     diningPlan: migrateDiningPlan(raw?.diningPlan),
     customActivities: Array.isArray(raw?.customActivities) ? raw.customActivities : [],
@@ -184,11 +188,19 @@ export function migratePersistedTrip(raw: any, makeId: IdFactory = createStableI
     | 'bookingPhone'
     | 'partySize'
     | 'days'
+    | 'wishes'
     | 'restaurantPreferences'
     | 'diningPlan'
     | 'customActivities'
     | 'recovery'
   >
+}
+
+function migrateWishes(value: unknown): import('../types/trip').AttractionWish[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(w => typeof w?.title === 'string' && w.title.trim() && w.title.length <= 160 &&
+    typeof w.location === 'string' && w.location.length <= 160 && ['must','want','maybe'].includes(w.priority))
+    .slice(0, 500).map(({title, location, priority}) => ({title, location, priority}))
 }
 
 function migrateRestaurantPreferences(value: unknown): RestaurantPreference[] {

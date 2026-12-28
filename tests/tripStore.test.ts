@@ -6,6 +6,23 @@ import { blank14DayTrip } from './fixtures/planningTrips'
 describe('trip assignment history', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
+  it('swaps flexible plans while preserving fixed dates and undo',()=>{
+    const store=useTripStore()
+    store.$patch(blank14DayTrip())
+    store.setDayActivities(0,'mk','ep')
+    store.setDayActivities(1,'hs')
+    store.setDayNote(0,'Fireworks')
+    store.addItem(0,{title:'Lunch',state:'booked',kind:'dining',time:'12:00'})
+    store.addItem(0,{title:'Ride',state:'idea',kind:'idea',time:'09:30'})
+    const before=JSON.stringify(store.days)
+    store.swapDays(0,1)
+    expect(store.days[1]?.note).toBe('Fireworks')
+    expect(store.days[1]?.secondParkId).toBe('ep')
+    expect(store.days[0]?.items.map(x=>x.title)).toEqual(['Lunch'])
+    expect(store.days[1]?.items.map(x=>x.title)).toEqual(['Ride'])
+    store.undoLastChange()
+    expect(JSON.stringify(store.days)).toBe(before)
+  })
   it('counts shopping destinations as off-park days, without consuming ticket days', () => {
     const store = useTripStore()
     store.$patch(blank14DayTrip())

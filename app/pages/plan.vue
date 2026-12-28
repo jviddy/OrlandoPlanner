@@ -11,6 +11,8 @@ const { meta, isServerBacked } = useServerTrip()
 const readOnly = computed(() => isServerBacked(store.tripId) && !meta.value?.canEdit)
 const selectedIndex = computed(() => store.selectedDay ?? 0)
 const selectedDay = computed(() => store.days[selectedIndex.value] ?? null)
+const { dayCell } = useDayCell()
+const { dowDayMon, parseISO } = useDates()
 const board = ref<HTMLElement | null>(null)
 const detailEditor = ref<{ index: number; action: 'meal' | 'booking' | 'idea' | 'edit' } | null>(null)
 const dayTransition = ref<'day-next' | 'day-previous'>('day-next')
@@ -70,12 +72,12 @@ function nextUnset() {
 function scrollBoardToSelected() {
   nextTick(() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    board.value?.querySelector<HTMLElement>('.plan-card--selected')
+    board.value?.querySelector<HTMLElement>('.day-option.current')
       ?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest', inline: 'center' })
   })
 }
 function onPlanKeydown(event: KeyboardEvent) {
-  if (store.sheetOpen || event.altKey || event.ctrlKey || event.metaKey) return
+  if (detailEditor.value || store.sheetOpen || event.altKey || event.ctrlKey || event.metaKey) return
   const target = event.target as HTMLElement | null
   if (target?.closest('input, textarea, select, button, [contenteditable="true"]')) return
   if (event.key === 'ArrowLeft' && selectedIndex.value > 0) {
@@ -89,6 +91,7 @@ function onPlanKeydown(event: KeyboardEvent) {
 onMounted(() => {
   if (!store.hasTrip) return navigateTo('/new', { replace: true })
   select(routeIndex())
+  scrollBoardToSelected()
   window.addEventListener('keydown', onPlanKeydown)
 })
 watch(() => route.query.day, () => { if (store.hasTrip) store.selectDay(routeIndex()) })
@@ -104,7 +107,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onPlanKeydown))
           <div class="plan-head__trip">
             <div><p>{{ store.displayName }}</p><span>{{ store.rangeLabel }}</span></div>
             <div class="plan-head__actions">
-              <NuxtLink v-if="!readOnly" to="/templates?reapply=1&return=plan">Starting shape</NuxtLink>
+              <NuxtLink v-if="!readOnly" to="/templates?reapply=1&return=plan">Templates</NuxtLink>
               <button v-if="nextUnsetIndex >= 0" type="button" @click="nextUnset">Next unset · {{ store.unsetDays }} left</button>
             </div>
           </div>
@@ -122,7 +125,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onPlanKeydown))
           </div>
         </div>
         <div ref="board" class="plan-board" aria-label="Trip plan board">
-          <PlanDayCard v-for="(day, index) in store.days" :key="day.id" :index="index" :selected="index === selectedIndex" :read-only="readOnly" @select="select(index)" @change="store.openSheet(index)" @add-meal="openDetails(index, 'meal')" @add-booking="openDetails(index, 'booking')" @add-idea="openDetails(index, 'idea')" @edit-details="openDetails(index)" />
+          <div class="day-options">
+            <button type="button" v-for="(day,i) in store.days" :key="day.id" class="day-option" :class="{current:i===selectedIndex}" :aria-current="i===selectedIndex?'date':undefined" @click="select(i)">
+              <DayCircle :park-id="day.parkId" :size="34" flat />
+              <span><small>{{ dowDayMon(parseISO(day.date)) }}</small>{{ dayCell(i).short || 'Choose activities' }}</span>
+            </button>
+          </div>
+          <div class="day-pane" :key="selectedDay.id"><PlanDayCard :key="selectedDay.id" :index="selectedIndex" selected :read-only="readOnly" @change="store.openSheet(selectedIndex)" @add-meal="openDetails(selectedIndex, 'meal')" @add-booking="openDetails(selectedIndex, 'booking')" @add-idea="openDetails(selectedIndex, 'idea')" @edit-details="openDetails(selectedIndex)" /></div>
         </div>
         <PlanDetailsSheet v-if="detailEditor" :index="detailEditor.index" :initial-action="detailEditor.action" @close="detailEditor = null" @change-day="changeFromDetails(detailEditor.index)" />
       </template>
@@ -155,11 +164,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onPlanKeydown))
 @media (prefers-reduced-motion: reduce) { .day-next-enter-active,.day-next-leave-active,.day-previous-enter-active,.day-previous-leave-active { transition:none; } }
 @media (min-width:760px) {
   .plan-page { max-width:none; }
-  .plan-head { padding-inline:max(24px, calc((100vw - 1180px) / 2)); }
-  .plan-head :deep(.trip-nav) { max-width:360px; }
+  .plan-head { padding-inline:24px; }
+  .plan-head :deep(.trip-nav) { max-width:760px; }
   .plan-page :deep(.date-rail) { padding-inline:max(24px, calc((100vw - 1180px) / 2)); }
   .plan-mobile { display:none; }
-  .plan-board { flex:1; min-height:0; display:flex; gap:14px; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x proximity; overscroll-behavior-x:contain; padding:8px max(24px, calc((100vw - 1180px) / 2)) 28px; }
-  .plan-board :deep(.plan-card) { flex:0 0 340px; scroll-snap-align:start; overflow-y:auto; }
+  .plan-board { flex:1; min-height:0; display:grid; grid-template-columns:minmax(215px,32%) minmax(0,1fr); gap:16px; padding:12px 20px 20px }
+  .day-options,.day-pane { overflow:auto; padding:4px; min-height:0 }
+  .day-option { display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:10px; background:white; border:1px solid var(--warm-border); border-radius:13px; margin-bottom:6px; font-size:13px; font-weight:700 }
+  .day-option small { display:block; font-size:11px; color:var(--text-muted); margin-bottom:4px }
+  .day-option.current { border-color:var(--c-navy); background:#edf4ff; color:var(--c-navy) }
+  .day-pane :deep(.plan-card) { width:100%; min-width:0; min-height:0 }
+  .plan-page :deep(.date-rail){display:none}
 }
 </style>

@@ -9,7 +9,7 @@ const ROOT_KEYS = [
   'version', 'tripId', 'created', 'setupMode', 'seedStrategy', 'name',
   'startDate', 'endDate', 'weekStart', 'hotels', 'ticketDays', 'parkHopper',
   'flights', 'carHire', 'confirmationNumber', 'bookingPhone', 'partySize',
-  'days', 'customActivities', 'recovery', 'restaurantPreferences', 'diningPlan',
+  'days', 'customActivities', 'recovery', 'restaurantPreferences', 'diningPlan', 'wishes',
 ] as const
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -90,7 +90,7 @@ function parseDiningCredits(value: unknown, path: string): DiningCredits | null 
 
 function parseItem(value: unknown, path: string, used: Set<string>): DayItem {
   const item = record(value, path)
-  exactKeys(item, ['id', 'title', 'time', 'kind', 'state', 'anchor', 'parkId', 'diningCredits'], path)
+  exactKeys(item, ['id', 'title', 'time', 'kind', 'state', 'anchor', 'parkId', 'diningCredits', 'duration', 'deadline', 'reference'], path)
   const kind = item.kind
   if (kind !== 'dining' && kind !== 'fixed' && kind !== 'idea') fail(`${path}.kind`, 'is unsupported')
   const state = item.state
@@ -109,6 +109,9 @@ function parseItem(value: unknown, path: string, used: Set<string>): DayItem {
     state,
     anchor,
     parkId: nullableString(item.parkId, `${path}.parkId`, 160),
+    ...(item.deadline != null ? { deadline: isoDate(item.deadline, path + '.deadline', true) } : {}),
+    ...(item.reference != null ? { reference: string(item.reference, path + '.reference', 120) } : {}),
+    ...(item.duration != null ? { duration: Number.isInteger(item.duration) && Number(item.duration) >= 0 && Number(item.duration) <= 1440 ? Number(item.duration) : fail(path + '.duration','invalid duration') } : {}),
     ...(diningCredits ? { diningCredits } : {}),
   }
 }
@@ -230,6 +233,13 @@ export function parsePersistedTripPayload(value: unknown): PersistedTripPayload 
     bookingPhone: typeof trip.bookingPhone === 'string' ? string(trip.bookingPhone, 'trip.bookingPhone', 50) : '',
     partySize: trip.partySize != null ? (Number.isInteger(Number(trip.partySize)) && Number(trip.partySize) >= 0 && Number(trip.partySize) <= 100 ? Number(trip.partySize) : fail('trip.partySize', 'must be an integer from 0 to 100')) : null,
     days: array(trip.days, 'trip.days', 60).map((day, index) => parseDay(day, `trip.days[${index}]`, used)),
+    wishes: array(trip.wishes ?? [], 'trip.wishes', 500).map((entry, i): import('../types/trip').AttractionWish => {
+      const path = 'trip.wishes.' + i
+      const w = record(entry, path)
+      exactKeys(w, ['title','location','priority'], path)
+      if (w.priority !== 'must' && w.priority !== 'want' && w.priority !== 'maybe') fail(path, 'unsupported priority')
+      return { title: string(w.title,path,160,false), location: string(w.location,path,160), priority:w.priority }
+    }),
     restaurantPreferences: parseRestaurantPreferences(trip.restaurantPreferences),
     diningPlan: parseDiningPlan(trip.diningPlan),
     customActivities: array(trip.customActivities, 'trip.customActivities', 100).map((activity, index) => parseCustomActivity(activity, `trip.customActivities[${index}]`, used)),
