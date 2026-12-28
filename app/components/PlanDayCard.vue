@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { timeline } from '~/utils/timeline'
 import { findPlace } from '~/data/places'
-import { destinationName } from '~/data/disneyTransport'
+import { earlier, shortHotel } from '~/utils/dayTiming'
+import { destinationName, travelBetween } from '~/data/disneyTransport'
 import { parkName, resolvePark } from '~/data/parks'
 import { formatRoute } from '~/data/airports'
 import { parseISO, useDates } from '~/composables/useDates'
@@ -23,10 +24,10 @@ const activity = computed(() =>
 const hotels = computed(() => store.hotelsForDate(day.value.date))
 const flights = computed(() => store.flights.filter((flight) => flight.date === day.value.date))
 const parkTimes = computed(()=>[day.value.parkId,day.value.secondParkId,day.value.thirdParkId].filter((id):id is string=>!!id))
-function setArrival(id:string,event:Event){
+function setArrival(id:string,event:Event,leave=false){
   if(props.readOnly)return
   const time=(event.target as HTMLInputElement).value
-  const title='Arrive at '+parkName(id,store.customActivities)
+  const title=(leave?'Leave ':'Arrive at ')+parkName(id,store.customActivities)
   const existing=day.value.items.find(item=>item.kind==='idea'&&item.parkId===id&&item.title===title)
   if(existing){
     if(time)store.updateItem(props.index,existing.id,{time})
@@ -39,6 +40,51 @@ function arrival(id:string){
 const stops = computed(()=>timeline([...day.value.items,...flights.value.map(f=>({
   id:f.id, title:formatRoute(f.fromCode,f.toCode)||f.route||'Flight', kind:'fixed' as const, state:'booked' as const, time:f.departTime, anchor:'date' as const
 }))], flights.value.length ? '' : findPlace('hotel',hotels.value[0] || '')?.id))
+const hours = ref<Record<string,string[]>>({})
+const early = ref(false)
+const summary = computed(()=>[...new Set([
+  ...parkTimes.value.map(id=>parkName(id,store.customActivities)),
+  ...day.value.items.filter(i=>i.kind==='dining' && findPlace('restaurant',i.title)?.category==='Table service').map(i=>i.title)
+])])
+function departure(id:string) {
+  return day.value.items.find(i=>i.kind==='idea'&&i.parkId===id&&i.title==='Leave '+parkName(id,store.customActivities))?.time || ''
+}
+const first = computed(()=>parkTimes.value[0] || '')
+const opening = (id:string,pattern:RegExp)=>hours.value[id]?.find(l=>pattern.test(l))?.match(/\d\d:\d\d/)?.[0] || ''
+const earlyTime = computed(()=>opening(first.value,/early (theme park )?(entry|admission)/i))
+const morning = computed(()=>{
+  const id=first.value
+  const open=early.value && earlyTime.value || opening(id,/^Park hours/)
+  const target=earlier(open,45)
+  const hotel=hotels.value.length===1 && !flights.value.length ? hotels.value[0] : ''
+  const from=findPlace('hotel',hotel || '')?.id
+  const route=from && id ? travelBetween(from,id) : null
+  const at=arrival(id)||target
+  return {target,route,hotel,leave:route ? earlier(at,route.max) : ''}
+})
+const rows = computed(()=>{
+  const result = stops.value.map(stop=>({...stop,hint:false}))
+  function suggest(time:string,title:string) {
+    if (!time) return
+    const [stop]=timeline([{id:'suggest-'+title,kind:'idea',state:'idea',anchor:'plan',time,title}])
+    if(stop)result.push({...stop,hint:true})
+  }
+  const {target,hotel,leave,route}=morning.value
+  if(leave && hotel && route) suggest(leave,'Leave '+shortHotel(hotel)+' · '+route.legs.map(l=>l.mode).join(' + ')+' · up to '+route.max+' min')
+  if(target) suggest(target,'At gates for rope drop')
+  for(const id of parkTimes.value){
+    const name=parkName(id,store.customActivities)
+    const start=opening(id,/^Park hours/)
+    if(start) suggest(start,name+' opens')
+    const end=hours.value[id]?.find(l=>l.startsWith('Park hours'))?.split('–')[1]
+    if(end) suggest(end,name+' closes')
+  }
+  function order(row:typeof result[number]){
+    if(!row.item.time)return '99'
+    return row.hint && row.item.title.endsWith(' closes') && row.item.time<'05:00'?'25'+row.item.time:row.item.time
+  }
+  return result.sort((a,b)=>order(a).localeCompare(order(b)))
+})
 const locationWarnings = computed(() => day.value.items.filter(
   (item) => item.parkId && ![day.value.parkId, day.value.secondParkId, day.value.thirdParkId].includes(item.parkId),
 ))
@@ -71,22 +117,22 @@ onMounted(() => void ensureCrowdsLoaded())
         :disabled="readOnly"
         @click.stop="emit('change')"
       >
-        <DayCircle :park-id="day.parkId" :second-park-id="day.secondParkId" :third-park-id="day.thirdParkId" :date-number="parseISO(day.date).getUTCDate()" :size="56" />
+        <DayCircle :park-id="day.parkId" :second-park-id="day.secondParkId" :third-park-id="day.thirdParkId" :size="36" />
       </button>
     </header>
 
     <section class="plan-card__activity">
-      <span class="group-label">Plan</span><strong>{{ activity }}</strong>
+      <ul><li v-for="point in summary" :key="point">{{ point }}</li><li v-if="!summary.length">Day not set</li></ul>
       <button v-if="!readOnly" type="button" @click.stop="emit('change')">Change day</button>
       <span
         v-if="crowd"
         class="plan-card__crowd"
         :style="crowdBackgroundStyle(day.date, day.parkId)"
         :title="crowd.source === 'activity' ? 'Activity-specific prediction' : 'Orlando prediction; no activity-specific prediction is available'"
-      >Predicted crowd · {{ crowdScope }} · {{ crowd.label }} · {{ crowd.score }}/{{ crowd.max }}</span>
+      >Crowd · {{ crowdScope }} · {{ crowd.label }} · {{ crowd.score }}/{{ crowd.max }}</span>
     </section>
 
-    <ParkSchedule v-for="park in parkTimes" :key="park + day.date" :park="park" :date="day.date" />
+    <ParkSchedule v-for="park in parkTimes" :key="park + day.date" :park="park" :date="day.date" @hours="hours[park]=$event" />
 
     <div v-if="hotels.length" class="plan-card__anchors">
       <div v-for="hotel in hotels" :key="hotel" class="plan-card__hotel"><AppIcon name="bed" :size="14" /><SavedPlace :name="hotel" kind="hotel" /></div>
@@ -102,21 +148,26 @@ onMounted(() => void ensureCrowdsLoaded())
       </div>
     </div>
 
-    <SwapDays v-if="!readOnly && store.days.length>1" :index="index" />
     <section class="plan-card__details">
       <div class="timeline-head"><span class="group-label">Daily timeline</span><NuxtLink to="/transport">Disney transport ↗</NuxtLink></div>
       <details v-if="parkTimes.length && !readOnly" class="arrivals">
-        <summary>Set activity start times</summary>
-        <label v-for="id in parkTimes" :key="id">{{parkName(id,store.customActivities)}}<input type="time" :value="arrival(id)" @change="setArrival(id,$event)" /></label>
+        <summary>Set arrival &amp; departure</summary>
+        <div v-for="id in parkTimes" :key="id">
+          <strong>{{parkName(id,store.customActivities)}}</strong>
+          <label>Arrive<input type="time" :value="arrival(id)" @change="setArrival(id,$event)" /></label>
+          <label>Leave<input type="time" :value="departure(id)" @change="setArrival(id,$event,true)" /></label>
+        </div>
       </details>
-      <p v-if="!stops.length" class="plan-card__empty">Add a meal, booking or idea to start your timeline.</p>
-      <template v-for="{item,route,origin,to,tight} in stops" :key="item.id">
-        <NuxtLink v-if="route" class="journey" :to="{path:'/transport', query:{from:origin,to}}">
-          {{ destinationName(origin) }} → {{ destinationName(to) }} · {{ route.legs.map(l=>l.mode).join(' + ') }} · est. {{ route.min }}–{{ route.max }} min
+      <label v-if="earlyTime" class="guide"><input v-model="early" type="checkbox" /> Plan for early entry at {{time12(earlyTime)}} if eligible</label>
+      <p v-if="morning.target" class="guide">Rope drop · 45 min before {{early && earlyTime ? 'early entry' : 'opening'}}. {{ morning.route ? 'Hotel estimate uses your arrival time or rope drop. Check first transport.' : 'No hotel transfer estimate.' }}</p>
+      <p v-if="!rows.length" class="plan-card__empty">Add a meal, booking or idea to start your timeline.</p>
+      <template v-for="{item,route,origin,to,tight,hint} in rows" :key="item.id">
+        <NuxtLink v-if="route && !(morning.leave && item.parkId===first && item.title.startsWith('Arrive at '))" class="journey" :to="{path:'/transport', query:{from:origin,to}}">
+          {{ shortHotel(destinationName(origin)) }} → {{ destinationName(to) }} · {{ route.legs.map(l=>l.mode).join(' + ') }} · est. {{ route.min }}–{{ route.max }} min
         </NuxtLink>
         <p v-if="tight" class="tight">Check timing. The previous activity or transfer may overlap.</p>
-        <div class="plan-card__item">
-        <time>{{ item.time ? time12(item.time) : 'Flexible' }}<small v-if="item.duration">{{ item.duration }} min</small></time><SavedPlace v-if="item.kind === 'dining'" :name="item.title" kind="restaurant" /><span v-else>{{ item.title }}</span><div class="plan-card__item-actions">
+        <div class="plan-card__item" :class="{hint}">
+        <time>{{ item.time ? time12(item.time) : 'Flexible' }}<small v-if="item.duration">{{ item.duration }} min</small></time><SavedPlace v-if="item.kind === 'dining'" :name="item.title" kind="restaurant" /><span v-else>{{ item.title }}<em v-if="hint && !item.title.match(/ (opens|closes)$/)"> · suggested</em></span><div class="plan-card__item-actions">
           <small v-if="item.anchor === 'date'">Fixed</small>
           <button v-if="item.kind === 'dining' && !readOnly" type="button" :aria-label="'Remove '+item.title+' from plan'" @click.stop="removeMeal(item.id)">Remove</button>
         </div>
@@ -125,6 +176,7 @@ onMounted(() => void ensureCrowdsLoaded())
       <NuxtLink v-if="!readOnly" :to="{path:'/attractions',query:{day:day.id}}">+ Schedule an attraction</NuxtLink>
     </section>
 
+    <SwapDays v-if="!readOnly && store.days.length>1" :index="index" />
     <section v-if="day.note.trim() || !readOnly" class="plan-card__notes">
       <div class="plan-card__notes-head"><span class="group-label">Day notes</span><DayNotes :day-id="day.id" :read-only="readOnly" /></div>
       <p v-if="day.note.trim()" class="plan-card__note">{{ day.note }}</p>
@@ -185,4 +237,25 @@ onMounted(() => void ensureCrowdsLoaded())
 .plan-card__actions button { padding:8px; border-radius:9px; background:#f2f4f9; color:var(--c-navy); font-size:11px; font-weight:800; }
 .plan-card__actions .plan-card__open { display:flex; align-items:center; justify-content:space-between; background:var(--c-navy); color:#fff; }
 @media (min-width:760px) { .plan-card { width:340px; min-width:340px; } }
+.plan-card__activity ul{padding-left:16px;font-size:13px;font-weight:650;line-height:1.4;list-style:disc}
+.guide,.plan-card__item em{font-size:11px;color:var(--text-muted);line-height:1.35}
+.plan-card__item.hint span{color:#446384;font-weight:500}
+@media(max-width:759px){
+.plan-card{padding:12px;gap:7px;border:0;box-shadow:none;border-radius:14px}
+.plan-card__head>div{display:flex;align-items:baseline;gap:9px}
+.plan-card__head h2{font-size:17px;margin:0}
+.plan-card__activity{padding:0;background:none;align-items:start;gap:3px}
+.plan-card__crowd{margin:0;padding:2px 5px}
+.plan-card__anchors{padding-bottom:5px}
+.plan-card__details{gap:2px}
+.plan-card__item{position:relative;grid-template-columns:56px minmax(0,1fr) auto;padding:4px 0 4px 9px;gap:4px;line-height:1.3}
+.plan-card__item::before{content:'';position:absolute;left:-4px;top:9px;width:6px;height:6px;border-radius:50%;background:#7299c3}
+.plan-card__item time{font-variant-numeric:tabular-nums;color:var(--text-muted)}
+.plan-card__item small{padding:0;background:none}
+.plan-card__item time small{margin-top:0}
+.plan-card__item-actions button{padding:4px 0}
+.plan-card__details .journey{padding:3px 8px;font-size:11px}
+.plan-card__actions{padding-top:6px;grid-template-columns:repeat(4,1fr);gap:3px}
+.plan-card__actions button{padding:7px 3px}
+}
 </style>
