@@ -91,6 +91,7 @@ function onPlanKeydown(event: KeyboardEvent) {
 onMounted(() => {
   if (!store.hasTrip) return navigateTo('/new', { replace: true })
   select(routeIndex())
+  scrollBoardToSelected()
   window.addEventListener('keydown', onPlanKeydown)
 })
 watch(() => route.query.day, () => { if (store.hasTrip) store.selectDay(routeIndex()) })
@@ -163,7 +164,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onPlanKeydown))
 @media (prefers-reduced-motion: reduce) { .day-next-enter-active,.day-next-leave-active,.day-previous-enter-active,.day-previous-leave-active { transition:none; } }
 @media (min-width:760px) {
   .plan-page { max-width:none; }
-  .plan-head { padding-inline:max(24px, calc((100vw - 1180px) / 2)); }
+  .plan-head { padding-inline:24px; }
   .plan-head :deep(.trip-nav) { max-width:760px; }
   .plan-page :deep(.date-rail) { padding-inline:max(24px, calc((100vw - 1180px) / 2)); }
   .plan-mobile { display:none; }

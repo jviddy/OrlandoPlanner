@@ -4,6 +4,8 @@ import { useServerTrip } from '~/composables/useServerTrip'
 useHead({ title: 'Orlando Trip Planner' })
 
 const store = useTripStore()
+const {toISO,todayUTC,addDays}=useDates()
+const reminders=computed(()=>store.days.flatMap(d=>d.items).filter(item=>item.state!=='booked'&&item.deadline&&item.deadline<=toISO(addDays(todayUTC(),7))).sort((a,b)=>a.deadline!.localeCompare(b.deadline!)))
 const { viewMode } = useViewMode()
 const shareSheetRef = ref<{ open: () => void } | null>(null)
 const { meta, isServerBacked } = useServerTrip()
@@ -66,6 +68,7 @@ function fixAlert(dayIndex: number | undefined) {
         <ShareSheet ref="shareSheetRef" />
 
         <div class="scroll ov-body">
+          <NuxtLink v-if="reminders.length" class="upcoming" to="/bookings">{{reminders.length}} booking {{reminders.length===1?'deadline':'deadlines'}} due within a week or overdue · {{reminders[0]?.title}} →</NuxtLink>
           <AlertCard
             v-for="a in store.alerts"
             :key="a.id"
@@ -258,4 +261,5 @@ function fixAlert(dayIndex: number | undefined) {
   flex: none;
   color: var(--text-faint);
 }
+.upcoming{display:block;padding:12px 14px;background:#fff3d9;color:#824d12;font-weight:700;font-size:13px;border-radius:12px;margin-bottom:10px}
 </style>

@@ -596,7 +596,7 @@ export const useTripStore = defineStore('orlando-trip', {
 
     setDayNote(index: number, note: string) {
       const day = this.days[index]
-      if (day) day.note = note
+      if (day) { this.undo = null; day.note = note }
     },
 
     openSheet(index: number) {
@@ -624,6 +624,7 @@ export const useTripStore = defineStore('orlando-trip', {
     ) {
       const day = this.days[index]
       if (!day) return
+      this.undo = null
       day.items.push({
         id: partial.id ?? uid(),
         title: partial.title,
@@ -642,12 +643,13 @@ export const useTripStore = defineStore('orlando-trip', {
     updateItem(index: number, itemId: string, patch: Partial<DayItem>) {
       const item = this.days[index]?.items.find((i) => i.id === itemId)
       if (!item) return
+      this.undo = null
       Object.assign(item, patch)
       this.sortDayItems(index)
     },
     removeItem(index: number, itemId: string) {
       const day = this.days[index]
-      if (day) day.items = day.items.filter((i) => i.id !== itemId)
+      if (day) { this.undo = null; day.items = day.items.filter((i) => i.id !== itemId) }
     },
     /** Timed items ascending, untimed items after, stable otherwise. */
     sortDayItems(index: number) {

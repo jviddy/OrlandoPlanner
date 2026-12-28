@@ -22,6 +22,20 @@ const activity = computed(() =>
 )
 const hotels = computed(() => store.hotelsForDate(day.value.date))
 const flights = computed(() => store.flights.filter((flight) => flight.date === day.value.date))
+const parkTimes = computed(()=>[day.value.parkId,day.value.secondParkId,day.value.thirdParkId].filter((id):id is string=>!!id))
+function setArrival(id:string,event:Event){
+  if(props.readOnly)return
+  const time=(event.target as HTMLInputElement).value
+  const title='Arrive at '+parkName(id,store.customActivities)
+  const existing=day.value.items.find(item=>item.kind==='idea'&&item.parkId===id&&item.title===title)
+  if(existing){
+    if(time)store.updateItem(props.index,existing.id,{time})
+    else store.removeItem(props.index,existing.id)
+  }else if(time)store.addItem(props.index,{kind:'idea',state:'idea',time,title,parkId:id})
+}
+function arrival(id:string){
+  return day.value.items.find(item=>item.kind==='idea'&&item.parkId===id&&item.title==='Arrive at '+parkName(id,store.customActivities))?.time || ''
+}
 const stops = computed(()=>timeline([...day.value.items,...flights.value.map(f=>({
   id:f.id, title:formatRoute(f.fromCode,f.toCode)||f.route||'Flight', kind:'fixed' as const, state:'booked' as const, time:f.departTime, anchor:'date' as const
 }))], flights.value.length ? '' : findPlace('hotel',hotels.value[0] || '')?.id))
@@ -89,6 +103,10 @@ onMounted(() => void ensureCrowdsLoaded())
     <SwapDays v-if="!readOnly && store.days.length>1" :index="index" />
     <section class="plan-card__details">
       <div class="timeline-head"><span class="group-label">Daily timeline</span><NuxtLink to="/transport">Disney transport ↗</NuxtLink></div>
+      <details v-if="parkTimes.length && !readOnly" class="arrivals">
+        <summary>Set activity start times</summary>
+        <label v-for="id in parkTimes" :key="id">{{parkName(id,store.customActivities)}}<input type="time" :value="arrival(id)" @change="setArrival(id,$event)" /></label>
+      </details>
       <p v-if="!stops.length" class="plan-card__empty">Add a meal, booking or idea to start your timeline.</p>
       <template v-for="{item,route,origin,to,tight} in stops" :key="item.id">
         <NuxtLink v-if="route" class="journey" :to="{path:'/transport', query:{from:origin,to}}">
@@ -149,6 +167,10 @@ onMounted(() => void ensureCrowdsLoaded())
 .plan-card__item span { color:var(--text); font-weight:600; }
 .plan-card__item small { padding:3px 6px; border-radius:var(--r-pill); background:#eef0f3; color:var(--text-faint); font-size:9px; font-weight:700; text-transform:uppercase; }
 .plan-card__notes-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.arrivals{font-size:12px;color:var(--c-navy);font-weight:700}
+.arrivals summary{cursor:pointer;padding:6px 0}
+.arrivals label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0}
+.arrivals input{border:1px solid var(--warm-border);border-radius:8px;padding:7px}
 .timeline-head { display:flex;align-items:center;justify-content:space-between }
 .plan-card__details a {color:var(--c-navy);font-size:12px;font-weight:700}
 .plan-card__details .journey {background:#eef5fb;padding:8px 10px;border-radius:8px;line-height:1.5}
