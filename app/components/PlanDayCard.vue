@@ -86,6 +86,8 @@ onMounted(() => void ensureCrowdsLoaded())
       >Predicted crowd · {{ crowdScope }} · {{ crowd.label }} · {{ crowd.score }}/{{ crowd.max }}</span>
     </section>
 
+    <ParkSchedule v-for="park in parkTimes" :key="park + day.date" :park="park" :date="day.date" />
+
     <div v-if="hotels.length" class="plan-card__anchors">
       <div v-for="hotel in hotels" :key="hotel" class="plan-card__hotel"><AppIcon name="bed" :size="14" /><SavedPlace :name="hotel" kind="hotel" /></div>
 
