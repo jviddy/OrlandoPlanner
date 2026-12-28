@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { findPlace } from '~/data/places'
 import type { PlaceKind } from '~/data/places'
+import { shortHotel } from '~/utils/dayTiming'
+const label = computed(()=>props.kind==='hotel'?shortHotel(props.name):props.name)
 const props=defineProps<{ name:string; kind:PlaceKind }>()
 const place=computed(()=>findPlace(props.kind,props.name))
 </script>
 <template>
   <details v-if="place" class="saved-place" @click.stop @keydown.enter.stop @keydown.space.stop>
-    <summary>{{ name }} <span aria-hidden="true">ⓘ</span></summary>
+    <summary>{{ label }} <span aria-hidden="true">ⓘ</span></summary>
     <PlaceInfo :place="place" />
   </details>
-  <span v-else>{{ name }}</span>
+  <span v-else>{{ label }}</span>
 </template>
 <style scoped>
 .saved-place { min-width:0; width:100%; }

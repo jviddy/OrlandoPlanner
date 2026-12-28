@@ -7,7 +7,7 @@ useHead({ title: 'Plan · Orlando Planner' })
 const store = useTripStore()
 const route = useRoute()
 const router = useRouter()
-const { meta, isServerBacked } = useServerTrip()
+const { meta, syncStatus, isServerBacked } = useServerTrip()
 const readOnly = computed(() => isServerBacked(store.tripId) && !meta.value?.canEdit)
 const selectedIndex = computed(() => store.selectedDay ?? 0)
 const selectedDay = computed(() => store.days[selectedIndex.value] ?? null)
@@ -150,6 +150,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onPlanKeydown))
           </div>
           <p v-if="readOnly" class="plan-head__readonly">View only · Ask the owner for editor access to make changes.</p>
           <TripNav active="plan" />
+          <small class="sync" role="status">{{ readOnly ? 'View only' : ({device:'On this device',saving:'Saving…',saved:'Cloud saved',offline:'Offline · pending',error:'Save failed',conflict:'Save conflict',readonly:'View only'})[syncStatus] }}</small>
         </header>
         <PlanDateRail :selected-index="selectedIndex" @select="select" />
         <TransitionGroup tag="div" name="slide" class="plan-mobile"
@@ -225,5 +226,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onPlanKeydown))
   .day-option.current { border-color:var(--c-navy); background:#edf4ff; color:var(--c-navy) }
   .day-pane :deep(.plan-card) { width:100%; min-width:0; min-height:0 }
   .plan-page :deep(.date-rail){display:none}
+}
+.sync{display:none}
+@media(max-width:759px){
+  .plan-head{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px;padding:7px 14px}
+  .plan-head__trip,.plan-head__readonly{grid-column:1/-1}
+  .plan-head__trip p{font-size:14px}
+  .plan-head__trip span{display:none}
+  .plan-head__trip button{padding:5px 8px}
+  .plan-head :deep(.view-picker){justify-self:start}
+  .sync{display:block;color:var(--text-muted);font-size:11px}
 }
 </style>
