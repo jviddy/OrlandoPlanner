@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia'
-import type { SetupMode, TripDetailsDraft } from '~/types/trip'
+import type { DiningPlanConfig, SetupMode, TripDetailsDraft } from '~/types/trip'
 
 export interface SetupDraft extends TripDetailsDraft {
   version: 1
+  diningPlan?: DiningPlanConfig | null
   mode: SetupMode | null
   step: number
   templateId: 'blank' | 'disney' | 'both'
@@ -29,9 +30,10 @@ export interface SetupBooking {
 function freshSetup(): SetupDraft {
   return {
     version: 1,
+    diningPlan: null,
     mode: null,
     step: 0,
-    name: 'My Trip',
+    name: '',
     startDate: '',
     endDate: '',
     weekStart: 'monday',
