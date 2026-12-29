@@ -60,7 +60,6 @@ export class LocalTripRepository implements TripRepository {
     try {
       const migrated = migratePersistedTrip(JSON.parse(legacy))
       await this.saveCurrent(migrated)
-      this.storage.removeItem(this.legacyKey)
       return migrated
     } catch { return null }
   }
