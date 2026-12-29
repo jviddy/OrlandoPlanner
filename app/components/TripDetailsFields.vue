@@ -239,7 +239,7 @@ function splitStayEvenly() {
     </div>
 
     <div class="tdf__optional">
-      <p class="eyebrow">Optional — add now or later</p>
+      <p class="eyebrow">Optional details</p>
 
       <section v-if="show('stay')" class="disc">
         <button type="button" class="disc__head" @click="toggle('stay')">
@@ -247,7 +247,7 @@ function splitStayEvenly() {
             <AppIcon name="bed" :size="17" />
           </span>
           <span class="disc__meta">
-            <span class="disc__title">Where you're staying</span>
+            <span class="disc__title">Hotels</span>
             <span class="disc__summary">{{ staySummary }}</span>
           </span>
           <AppIcon :name="open.stay ? 'chevronUp' : 'chevronDown'" :size="14" class="disc__chev" />
@@ -322,7 +322,7 @@ function splitStayEvenly() {
             <AppIcon name="ticket" :size="17" />
           </span>
           <span class="disc__meta">
-            <span class="disc__title">Tickets</span>
+            <span class="disc__title">Park passes</span>
             <span class="disc__summary">{{ ticketSummary }}</span>
           </span>
           <AppIcon :name="open.tix ? 'chevronUp' : 'chevronDown'" :size="14" class="disc__chev" />
@@ -463,7 +463,8 @@ function splitStayEvenly() {
         </div>
       </section>
 
-      <section class="disc">
+      <slot name="extras" />
+      <section v-if="!$slots.extras" class="disc">
         <button type="button" class="disc__head" @click="toggle('booking')">
           <span class="disc__tile" style="background: #f3eef9; color: #6b3fa0">
             <AppIcon name="ticket" :size="17" />
