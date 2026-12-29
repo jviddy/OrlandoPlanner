@@ -35,8 +35,6 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
 
   app: {
-    // Use a fresh asset namespace while retaining the /_nuxt/* cache policy.
-    buildAssetsDir: '/_nuxt/planner/',
     pageTransition: { name: 'fade', mode: 'out-in' },
     head: {
       htmlAttrs: { lang: 'en' },

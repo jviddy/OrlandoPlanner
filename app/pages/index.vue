@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TripSetup from './new.vue'
 import { toISO, todayUTC, addDays } from '~/composables/useDates'
 import { useServerTrip } from '~/composables/useServerTrip'
 
@@ -12,10 +13,6 @@ const shareSheetRef = ref<{ open: () => void } | null>(null)
 const { meta, isServerBacked } = useServerTrip()
 const canEditActivities = computed(() => !isServerBacked(store.tripId) || meta.value?.canEdit)
 const canEditDetails = computed(() => !isServerBacked(store.tripId) || meta.value?.role === 'owner' || meta.value?.role === 'agent')
-
-onMounted(() => {
-  if (!store.hasTrip) navigateTo('/new', { replace: true })
-})
 
 function fixAlert(dayIndex: number | undefined) {
   if (dayIndex === undefined) return
@@ -112,10 +109,14 @@ function fixAlert(dayIndex: number | undefined) {
         </div>
       </template>
 
-      <div v-else class="ov-loading" />
+      <!-- Render setup directly so a second route request cannot strand the visitor. -->
+      <TripSetup v-else />
 
       <template #fallback>
-        <div class="ov-loading" />
+        <div class="ov-loading">
+          <p role="status">Opening Orlando Planner…</p>
+          <p>If the planner doesn’t open, <a href="/">try again</a> or <a href="/new">open trip setup</a>.</p>
+        </div>
       </template>
     </ClientOnly>
   </div>
@@ -126,9 +127,15 @@ function fixAlert(dayIndex: number | undefined) {
   background: var(--sand);
 }
 .ov-loading {
+  padding: 32px 20px;
+  text-align: center;
+  line-height: 1.6;
+  color: var(--c-navy);
   flex: 1;
   background: var(--sand);
 }
+
+.ov-loading a { text-decoration: underline; }
 
 .ov-head {
   flex: none;
