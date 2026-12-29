@@ -204,7 +204,9 @@ ul {
 .scroll {
   flex: 1;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  /* On narrow screens the document can be taller than the viewport.
+     Let vertical gestures reach it when the inner panel cannot scroll. */
+  overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
 }
 .scroll::-webkit-scrollbar {
