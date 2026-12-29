@@ -1,5 +1,5 @@
 import { migratePersistedTrip } from '~/utils/tripSchema'
-import type { PersistedTrip } from '~/repositories/tripRepository'
+import { LocalTripRepository, type PersistedTrip } from '~/repositories/tripRepository'
 
 const SERVER_KEY = 'orlando-trip-v2:server'
 const CAPABILITY_KEY = 'orlando-trip-v2:capability:'
@@ -106,10 +106,15 @@ export function useServerTrip() {
   }
 
   function saveMeta(value: ServerTripMeta | null) {
+    const previousId = meta.value?.tripId
     meta.value = value
     if (typeof window === 'undefined') return
-    if (value) window.localStorage.setItem(SERVER_KEY, JSON.stringify(value))
-    else window.localStorage.removeItem(SERVER_KEY)
+    if (value) {
+      window.localStorage.setItem(SERVER_KEY, JSON.stringify(value))
+      if (value.tripId === store.tripId && previousId !== value.tripId) {
+        new LocalTripRepository(window.localStorage).cacheCloudTrip(migratePersistedTrip(store.$state))
+      }
+    } else window.localStorage.removeItem(SERVER_KEY)
   }
 
   async function initialize() {
@@ -146,7 +151,7 @@ export function useServerTrip() {
     try {
       store.$reset()
       Object.assign(store, migratePersistedTrip(result.trip))
-      window.localStorage.setItem('orlando-trip-v2:current', result.trip.tripId)
+      await new LocalTripRepository(window.localStorage).saveCurrent(migratePersistedTrip(result.trip))
     } finally {
       await nextTick()
       applyingRemote.value = false
@@ -349,6 +354,7 @@ export function useServerTrip() {
       window.localStorage.removeItem(pendingKey(store.tripId))
       syncStatus.value = 'saved'
       message.value = 'Trip added to your account. Future changes save automatically.'
+      scheduleAutoSave()
       return true
     } catch (err: any) {
       const data = err?.data ?? err?.response?._data
@@ -378,7 +384,6 @@ export function useServerTrip() {
 
   function clearServerLink() {
     if (meta.value?.tripId) {
-      window.localStorage.removeItem(pendingKey(meta.value.tripId))
       setCapabilityToken(null, meta.value.tripId)
     }
     saveMeta(null)

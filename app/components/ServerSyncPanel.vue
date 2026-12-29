@@ -19,7 +19,7 @@ const statusLabel = computed(() => {
   if (syncStatus.value === 'readonly') return 'View only'
   return 'Saved'
 })
-const statusTone = computed(() => `server-sync__trigger--${syncStatus.value}`)
+
 
 onMounted(async () => {
   try {
@@ -74,9 +74,8 @@ function close() {
 
 <template>
   <div class="server-sync">
-    <button type="button" class="server-sync__trigger" :class="statusTone" :aria-label="statusLabel" @click="open = !open">
+    <button type="button" class="server-sync__trigger" :class="{ 'server-sync__trigger--saved': backed && syncStatus === 'saved' }" :title="statusLabel" :aria-expanded="open" :aria-label="statusLabel" @click="open = !open">
       <AppIcon name="cloud" :size="16" />
-      <span>{{ statusLabel }}</span>
     </button>
 
     <div v-if="open" class="server-sync__panel">
@@ -154,12 +153,10 @@ function close() {
   border: none;
   cursor: pointer;
 }
-.server-sync__trigger span { font-size:11px; font-weight:700; white-space:nowrap; }
 .server-sync__trigger--saved { background:#e8f4ee; color:#176b4d; }
-.server-sync__trigger--saving { background:#eef3fc; color:var(--c-navy); }
-.server-sync__trigger--offline,
-.server-sync__trigger--error,
-.server-sync__trigger--conflict { background:#fff1dc; color:var(--warn-ink); }
+@media(max-width:600px) {
+  .server-sync .server-sync__panel { left: 0; right: auto; }
+}
 .server-sync__trigger:active {
   transform: scale(0.94);
 }

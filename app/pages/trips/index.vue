@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PersistedTrip } from '~/repositories/tripRepository'
+import { LocalTripRepository, type PersistedTrip } from '~/repositories/tripRepository'
 import { migratePersistedTrip } from '~/utils/tripSchema'
 import { useServerTrip } from '~/composables/useServerTrip'
 
@@ -34,7 +34,7 @@ interface LocalTrip {
 useHead({ title: 'My trips' })
 
 const store = useTripStore()
-const { clearServerLink } = useServerTrip()
+const { clearServerLink, isServerBacked, uploadCurrentTrip, message } = useServerTrip()
 
 const user = ref<User | null>(null)
 const serverTrips = ref<ServerTrip[]>([])
@@ -47,11 +47,8 @@ const confirmDeleteId = ref<string | null>(null)
 
 onMounted(async () => {
   await loadSession()
-  if (!user.value) {
-    navigateTo('/auth/login?redirect=/trips', { replace: true })
-    return
-  }
-  await Promise.all([loadServerTrips(), loadLocalTrips()])
+  if (user.value) await loadServerTrips()
+  loadLocalTrips()
   loading.value = false
 })
 
@@ -78,15 +75,20 @@ function loadLocalTrips() {
   const prefix = 'orlando-trip-v2:'
   const currentId = window.localStorage.getItem(`${prefix}current`)
   const trips: LocalTrip[] = []
-  for (let i = 0; i < window.localStorage.length; i++) {
-    const key = window.localStorage.key(i)
+  const repository = new LocalTripRepository(window.localStorage)
+  for (const key of Object.keys(window.localStorage)) {
     if (!key || !key.startsWith(prefix) || key === `${prefix}current`) continue
     const id = key.slice(prefix.length)
-    if (!id) continue
+    if (!id || id === 'server' || id.startsWith('pending:') || isServerBacked(id)) continue
     try {
       const raw = window.localStorage.getItem(key)
       if (!raw) continue
       const migrated = migratePersistedTrip(JSON.parse(raw))
+      if (!migrated.created || migrated.tripId !== id) continue
+      if (serverTrips.value.some(trip => trip.id === id)) {
+        repository.cacheCloudTrip(migrated)
+        continue
+      }
       trips.push({
         id,
         name: migrated.name || 'My Trip',
@@ -126,18 +128,44 @@ async function uploadLocalTrip(localTrip: LocalTrip) {
   uploadingIds.value.add(localTrip.id)
   error.value = ''
   try {
-    const idempotencyKey = `${Date.now()}-${localTrip.id}`
-    await $fetch('/api/trips', {
-      method: 'POST',
-      headers: { 'Idempotency-Key': idempotencyKey },
-      body: localTrip.payload,
-    })
+    if (store.tripId === localTrip.id) {
+      if (!await uploadCurrentTrip()) {
+        error.value = message.value || 'Upload failed. Try again.'
+        return
+      }
+    } else {
+      const idempotencyKey = `${Date.now()}-${localTrip.id}`
+      await $fetch('/api/trips', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey },
+        body: localTrip.payload,
+      })
+      await new LocalTripRepository(window.localStorage).remove(localTrip.id)
+    }
+    loadLocalTrips()
     await loadServerTrips()
   } catch (err: any) {
     error.value = err?.data?.statusMessage || 'Upload failed. Try again.'
   } finally {
     uploadingIds.value.delete(localTrip.id)
   }
+}
+
+async function deleteLocalTrip(trip: LocalTrip) {
+  if (uploadingIds.value.has(trip.id) || isServerBacked(trip.id)) return
+  if (!window.confirm(`Delete “${trip.name}” from this device? This cannot be undone.`)) return
+  await removeDeviceTrip(trip.id)
+  loadLocalTrips()
+}
+
+async function removeDeviceTrip(id: string) {
+  const repository = new LocalTripRepository(window.localStorage)
+  if (store.tripId === id) {
+    clearServerLink()
+    store.$reset()
+  }
+  repository.removeCloudCache(id)
+  await repository.remove(id)
 }
 
 async function createTrip() {
@@ -150,7 +178,6 @@ function openLocalTrip(id: string) {
   clearServerLink()
   store.$reset()
   Object.assign(store, migratePersistedTrip(localTrip.payload))
-  window.localStorage.setItem('orlando-trip-v2:current', id)
   navigateTo('/')
 }
 
@@ -164,6 +191,7 @@ async function deleteTrip(tripId: string) {
   error.value = ''
   try {
     await $fetch(`/api/trips/${tripId}`, { method: 'DELETE' })
+    await removeDeviceTrip(tripId)
     await loadServerTrips()
   } catch (err: any) {
     error.value = err?.data?.statusMessage || 'Delete failed. Try again.'
@@ -184,7 +212,8 @@ async function deleteTrip(tripId: string) {
         <button type="button" class="trips-btn trips-btn--primary" @click="createTrip">
           New trip
         </button>
-        <button type="button" class="trips-btn trips-btn--secondary" @click="logout">
+        <NuxtLink v-if="!user" to="/auth/login?redirect=/trips" class="trips-btn">Sign in</NuxtLink>
+        <button v-else type="button" class="trips-btn trips-btn--secondary" @click="logout">
           Sign out
         </button>
       </div>
@@ -193,7 +222,7 @@ async function deleteTrip(tripId: string) {
     <main class="trips-body">
       <p v-if="error" class="trips-error">{{ error }}</p>
 
-      <section class="trips-section">
+      <section v-if="user" class="trips-section">
         <h2>Saved trips</h2>
         <div v-if="loading" class="trips-empty">Loading…</div>
         <div v-else-if="serverTrips.length === 0" class="trips-empty">
@@ -251,16 +280,21 @@ async function deleteTrip(tripId: string) {
               <span class="trip-card__meta">{{ formatDateRange(trip.startDate, trip.endDate) }}</span>
             </div>
             <div class="trip-card__actions">
-              <button type="button" class="trips-btn trips-btn--small" @click="openLocalTrip(trip.id)">
+              <button type="button" class="trips-btn trips-btn--small" :disabled="uploadingIds.has(trip.id)" @click="openLocalTrip(trip.id)">
                 Open
               </button>
               <button
                 type="button"
+                v-if="user"
                 class="trips-btn trips-btn--small trips-btn--primary"
                 :disabled="uploadingIds.has(trip.id)"
                 @click="uploadLocalTrip(trip)"
               >
-                {{ uploadingIds.has(trip.id) ? 'Adding…' : 'Add to account' }}
+                {{ uploadingIds.has(trip.id) ? 'Moving…' : 'Move to cloud' }}
+              </button>
+              <button type="button" class="trips-btn trips-btn--small trips-btn--danger"
+                :disabled="uploadingIds.has(trip.id)" @click="deleteLocalTrip(trip)">
+                Delete
               </button>
             </div>
           </li>
@@ -271,6 +305,11 @@ async function deleteTrip(tripId: string) {
 </template>
 
 <style scoped>
+@media (max-width: 540px) {
+  .trips-list .trip-card { flex-direction: column; align-items: stretch; }
+  .trips-list .trip-card__info { padding: 0; overflow-wrap: anywhere; }
+  .trips-page .trips-header { flex-wrap: wrap; }
+}
 .trips-page {
   min-height: 100vh;
   background: var(--sand);
