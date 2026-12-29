@@ -19,7 +19,7 @@ function openDay(index: number) {
   <div class="daylist">
     <div v-for="(day, i) in store.days" :key="day.id" class="drow-wrap">
     <div class="drow">
-      <button type="button" class="drow__main" @click="openDay(i)">
+      <button type="button" class="drow__main" :aria-label="readOnly ? `Day ${i + 1} details` : `Choose headline activities for day ${i + 1}, ${dayCell(i).short || 'not set'}`" @click="readOnly ? openDay(i) : store.openSheet(i)">
         <span class="drow__date">
           <span class="drow__dow">{{ dow(parseISO(day.date)) }}</span>
           <span class="drow__num">{{ dayCell(i).dateNumber }}</span>
@@ -39,14 +39,7 @@ function openDay(index: number) {
         </span>
       </button>
       <DayNotes :day-id="day.id" :read-only="readOnly" icon-only />
-      <button
-        type="button"
-        class="drow__open"
-        v-if="!readOnly" aria-label="Change activities"
-        @click="store.openSheet(i)"
-      >
-        <AppIcon name="pencil" :size="14" />
-      </button>
+      <button v-if="!readOnly" class="day-details" type="button" :aria-label="`Day ${i + 1} details`" @click="openDay(i)">Details</button>
     </div>
     <p v-if="day.note.trim()" class="drow__note"><AppIcon name="note" :size="15" /> <span>{{ day.note }}</span></p>
     </div>
@@ -128,17 +121,16 @@ function openDay(index: number) {
   font-weight: 600;
   color: var(--text-faint);
 }
-.drow__open {
+.day-details {
   flex: none;
-  width: 38px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 700;
   display: grid;
   place-items: center;
   background: #fff;
   border: 1px solid var(--warm-border);
   border-radius: var(--r-row);
-  color: var(--text-faint);
-}
-.drow__open :deep(svg) {
   color:var(--c-navy);
 }
 </style>

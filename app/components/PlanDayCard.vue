@@ -112,8 +112,8 @@ onMounted(() => void ensureCrowdsLoaded())
       <button
         type="button"
         class="plan-card__day-picker"
-        :aria-label="`Set activities for day ${index + 1}`"
-        title="Set activities"
+        :aria-label="`Choose headline activities for day ${index + 1}`"
+        title="Choose headline activities"
         :disabled="readOnly"
         @click.stop="emit('change')"
       >
@@ -123,7 +123,7 @@ onMounted(() => void ensureCrowdsLoaded())
 
     <section class="plan-card__activity">
       <ul><li v-for="point in summary" :key="point">{{ point }}</li><li v-if="!summary.length">Day not set</li></ul>
-      <button v-if="!readOnly" type="button" @click.stop="emit('change')">Change day</button>
+      <button v-if="!readOnly" type="button" @click.stop="emit('change')">Edit activities</button>
       <span
         v-if="crowd"
         class="plan-card__crowd"
@@ -169,7 +169,7 @@ onMounted(() => void ensureCrowdsLoaded())
         <div class="plan-card__item" :class="{hint}">
         <time>{{ item.time ? time12(item.time) : 'Flexible' }}<small v-if="item.duration">{{ item.duration }} min</small></time><SavedPlace v-if="item.kind === 'dining'" :name="item.title" kind="restaurant" /><span v-else>{{ item.title }}<em v-if="hint && !item.title.match(/ (opens|closes)$/)"> · suggested</em></span><div class="plan-card__item-actions">
           <small v-if="item.anchor === 'date'">Fixed</small>
-          <button v-if="item.kind === 'dining' && !readOnly" type="button" :aria-label="'Remove '+item.title+' from plan'" @click.stop="removeMeal(item.id)">Remove</button>
+          <button v-if="item.kind === 'dining' && !readOnly" type="button" :aria-label="'Remove '+item.title+' from plan'" title="Remove from plan" @click.stop="removeMeal(item.id)"><AppIcon name="trash" :size="15" /></button>
         </div>
       </div>
       </template>
@@ -196,7 +196,7 @@ onMounted(() => void ensureCrowdsLoaded())
 .plan-card__head { display:flex; align-items:center; justify-content:space-between; gap:14px; }
 .plan-card__head p { color:var(--text-faint); font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
 .plan-card__head h2 { margin-top:3px; font:700 22px/1.1 var(--font-display); color:var(--text); }
-.plan-card__day-picker { flex:none; display:grid; place-items:center; border-radius:50%; }
+.plan-card__day-picker { flex:none; width:44px; height:44px; display:grid; place-items:center; border-radius:50%; }
 .plan-card__day-picker:focus-visible { outline:3px solid var(--c-navy); outline-offset:3px; }
 .plan-card__activity { display:grid; grid-template-columns:1fr auto; gap:5px 10px; padding:14px; border-radius:var(--r-card); background:var(--sand); }
 .plan-card__activity .group-label { grid-column:1 / -1; }
@@ -253,7 +253,7 @@ onMounted(() => void ensureCrowdsLoaded())
 .plan-card__item time{font-variant-numeric:tabular-nums;color:var(--text-muted)}
 .plan-card__item small{padding:0;background:none}
 .plan-card__item time small{margin-top:0}
-.plan-card__item-actions button{padding:4px 0}
+.plan-card__item-actions button{display:grid;place-items:center;width:28px;height:28px;padding:0}
 .plan-card__details .journey{padding:3px 8px;font-size:11px}
 .plan-card__actions{padding-top:6px;grid-template-columns:repeat(4,1fr);gap:3px}
 .plan-card__actions button{padding:7px 3px}

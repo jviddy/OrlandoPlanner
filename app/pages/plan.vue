@@ -67,6 +67,10 @@ function select(index: number) {
   store.selectDay(index)
   router.replace({ path: '/plan', query: { day: day.id } })
 }
+function pickFromSidebar(index: number) {
+  select(index)
+  if (!readOnly.value) store.openSheet(index)
+}
 function isInteractiveTarget(target: EventTarget | null) {
   return target instanceof Element && Boolean(target.closest('button, input, textarea, select, a, [contenteditable="true"]'))
 }
@@ -168,10 +172,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onPlanKeydown))
         </TransitionGroup>
         <div ref="board" class="plan-board" aria-label="Trip plan board">
           <div class="day-options">
-            <button type="button" v-for="(day,i) in store.days" :key="day.id" class="day-option" :class="{current:i===selectedIndex}" :aria-current="i===selectedIndex?'date':undefined" @click="select(i)">
-              <DayCircle :park-id="day.parkId" :size="34" flat />
-              <span><small>{{ dowDayMon(parseISO(day.date)) }}</small>{{ dayCell(i).short || 'Choose activities' }}</span>
-            </button>
+            <div v-for="(day,i) in store.days" :key="day.id" class="day-option" :class="{current:i===selectedIndex}">
+              <button type="button" class="day-option__circle"
+                :aria-label="readOnly ? `Day ${i+1} details` : `Choose headline activities for day ${i+1}`"
+                @click="pickFromSidebar(i)">
+                <DayCircle :park-id="day.parkId" :second-park-id="day.secondParkId" :third-park-id="day.thirdParkId" :size="34" flat />
+              </button>
+              <button type="button" class="day-option__details" :aria-current="i===selectedIndex?'date':undefined" @click="select(i)">
+                <small>{{ dowDayMon(parseISO(day.date)) }}</small>{{ dayCell(i).short || 'Day details' }}
+              </button>
+            </div>
           </div>
           <div class="day-pane" :key="selectedDay.id"><PlanDayCard :key="selectedDay.id" :index="selectedIndex" selected :read-only="readOnly" @change="store.openSheet(selectedIndex)" @add-meal="openDetails(selectedIndex, 'meal')" @add-booking="openDetails(selectedIndex, 'booking')" @add-idea="openDetails(selectedIndex, 'idea')" @edit-details="openDetails(selectedIndex)" /></div>
         </div>
@@ -222,6 +232,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onPlanKeydown))
   .plan-board { flex:1; min-height:0; display:grid; grid-template-columns:minmax(215px,32%) minmax(0,1fr); gap:16px; padding:12px 20px 20px }
   .day-options,.day-pane { overflow:auto; padding:4px; min-height:0 }
   .day-option { display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:10px; background:white; border:1px solid var(--warm-border); border-radius:13px; margin-bottom:6px; font-size:13px; font-weight:700 }
+  .day-option__circle { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:50% }
+  .day-option__details { flex:1; align-self:stretch; text-align:left }
   .day-option small { display:block; font-size:11px; color:var(--text-muted); margin-bottom:4px }
   .day-option.current { border-color:var(--c-navy); background:#edf4ff; color:var(--c-navy) }
   .day-pane :deep(.plan-card) { width:100%; min-width:0; min-height:0 }
