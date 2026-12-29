@@ -1,3 +1,5 @@
+declare const process: { env: { CF_PAGES_BRANCH?: string } }
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2026-09-01',
@@ -35,6 +37,9 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
 
   app: {
+    // The custom domain has cached HTML for hashed module requests. Serve
+    // production assets from Pages, keeping previews and local builds isolated.
+    cdnURL: process.env.CF_PAGES_BRANCH === 'main' ? 'https://orlando-planner-git.pages.dev/' : '',
     pageTransition: { name: 'fade', mode: 'out-in' },
     head: {
       htmlAttrs: { lang: 'en' },
