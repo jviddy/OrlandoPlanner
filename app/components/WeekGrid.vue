@@ -60,13 +60,12 @@ function openDay(index: number) {
             :aria-label="`Day ${cell + 1}`"
             @click="openDay(cell)"
           >
-            <span class="cell__dow">{{ colDow[ci] }}</span>
+            <span class="cell__dow">{{ colDow[ci] }} {{ dayCell(cell).dateNumber }}</span>
             <DayCircle
               :class="{ 'anim-pop': popIndex === cell }"
               :park-id="dayCell(cell).parkId"
               :second-park-id="dayCell(cell).secondParkId"
               :third-park-id="dayCell(cell).thirdParkId"
-              :date-number="dayCell(cell).dateNumber"
               :size="40"
             />
             <span class="cell__short">{{ dayCell(cell).short }}</span>
@@ -120,7 +119,7 @@ function openDay(index: number) {
 }
 .week__grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
   background: #fff;
   border: 1px solid var(--warm-border);
@@ -128,21 +127,29 @@ function openDay(index: number) {
   padding: 11px 5px 10px;
   box-shadow: var(--sh-week);
 }
-.cell-wrap { min-width:0; display:flex; flex-direction:column; align-items:center; }
-.cell-wrap .cell { width:100%; }
-.cell-note { margin-top:3px; }
-.cell-note :deep(.note-trigger) { min-height:28px; width:30px; }
-.cell {
-  min-width: 0;
-  min-height: 102px;
+/* Share the label, three booking slots and footer rows across all seven days. */
+.cell-wrap, .cell-wrap .cell, .cell__items {
   display: grid;
-  grid-template-rows: 12px 40px 11px minmax(0, 1fr) 10px;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 0;
-  justify-items:center; grid-template-columns:minmax(0,1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  justify-items: center;
+  min-width: 0;
+  width: 100%;
+}
+.cell-wrap, .cell--blank { grid-row: 1 / span 9; }
+.cell-wrap .cell {
+  grid-row: 1 / span 7;
+  appearance: none;
+  align-items: start;
+  padding: 0;
   border-radius: 12px;
 }
+.cell__items { grid-row: 4 / span 3; align-items: start; }
+.cell__hotel { grid-row: 7; }
+.cell-note { grid-row: 9; line-height: 0; }
+.cell-note :deep(.note-trigger) { min-height: 24px; width: 24px; padding: 2px; }
+.cell-note :deep(.note-trigger svg) { width: 13px; height: 13px; }
+.cell :deep(.circle) { max-width: 100%; max-height: calc((100vw - 48px) / 7); }
 .cell--blank {
   opacity: 0;
   pointer-events: none;
@@ -165,18 +172,16 @@ function openDay(index: number) {
   color: var(--text-muted);
   line-height: 1.15;
   text-align: center;
-  height: 11px;
   overflow: hidden;
   width: 100%;
-  white-space: nowrap;
   text-overflow: ellipsis;
 }
-.cell__items {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  width: 100%;
+.cell__short, .cell__item {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .cell__item {
   max-width: 100%;
@@ -185,7 +190,6 @@ function openDay(index: number) {
   line-height: 1.15;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
   text-align: center;
 }
 .cell__more {
@@ -206,6 +210,20 @@ function openDay(index: number) {
   text-align: center;
   margin-top: 1px;
 }
-.assign{color:var(--c-navy);font-weight:700;font-size:11px;min-height:32px;width:100%;border-radius:9px;background:#f2f6fc}
-@media(min-width:760px){.cell__short{font-size:11px;height:auto;white-space:normal}.cell{grid-template-rows:14px 42px auto 1fr 13px}.cell__item,.cell__hotel{font-size:10px}.week__grid{gap:8px;padding:12px}}
+.assign {
+  grid-row: 8;
+  color: var(--c-navy);
+  font-weight: 700;
+  font-size: 10px;
+  min-height: 24px;
+  width: 100%;
+  max-width: 56px;
+  border-radius: 7px;
+  background: #f2f6fc;
+}
+@media(min-width:760px) {
+  .cell__short { font-size: 11px; }
+  .cell__item, .cell__hotel { font-size: 10px; }
+  .week__grid { column-gap: 8px; padding: 12px; }
+}
 </style>

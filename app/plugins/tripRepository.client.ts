@@ -9,7 +9,12 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   const current = await repository.loadCurrent()
   if (current) store.$patch(current)
   await cloud.initialize()
+  if (current && cloud.isServerBacked(current.tripId)) repository.cacheCloudTrip(current)
   store.$subscribe((_mutation, state) => {
+    if (!state.created) {
+      window.localStorage.setItem('orlando-trip-v2:current', '')
+      return
+    }
     const snapshot = snapshotTrip(state)
     void repository.saveCurrent(snapshot)
     cloud.scheduleAutoSave()

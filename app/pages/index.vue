@@ -60,26 +60,26 @@ function fixAlert(dayIndex: number | undefined) {
           </div>
           <CounterRow />
           <TripNav active="overview" />
-          <div class="ov-head__links">
-            <NuxtLink to="/templates?reapply=1">Suggest plans for empty days →</NuxtLink>
-            <NuxtLink to="/when-to-go">Find the best time to travel →</NuxtLink>
-          </div>
         </header>
 
         <ShareSheet ref="shareSheetRef" />
 
         <div class="scroll ov-body">
           <NuxtLink v-if="reminders.length" class="upcoming" to="/bookings">{{reminders.length}} booking {{reminders.length===1?'deadline':'deadlines'}} due within a week or overdue · {{reminders[0]?.title}} →</NuxtLink>
-          <AlertCard
-            v-for="a in store.alerts"
-            :key="a.id"
-            :tone="a.tone"
-            :title="a.title"
-            :body="a.body"
-            :action-label="a.fixDayIndex !== undefined ? 'Fix' : undefined"
-            class="ov-alert"
-            @action="fixAlert(a.fixDayIndex)"
-          />
+          <template v-for="a in store.alerts" :key="a.id">
+            <details v-if="a.id === 'dining-window'" class="ov-alert dining-window">
+              <summary>{{ a.title }}</summary>
+              <p>{{ a.body }}</p>
+            </details>
+            <AlertCard v-else
+              :tone="a.tone"
+              :title="a.title"
+              :body="a.body"
+              :action-label="a.fixDayIndex !== undefined ? 'Fix' : undefined"
+              class="ov-alert"
+              @action="fixAlert(a.fixDayIndex)"
+            />
+          </template>
 
           <div class="view-toggle">
             <button
@@ -150,9 +150,7 @@ function fixAlert(dayIndex: number | undefined) {
   font: 700 21px/1.15 var(--font-display);
   letter-spacing: -0.02em;
   color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .ov-head__range {
   display: flex;
@@ -165,7 +163,24 @@ function fixAlert(dayIndex: number | undefined) {
 .ov-head__pencil {
   opacity: 0.7;
 }
-.ov-head__links { display: flex; flex-wrap: wrap; gap: 5px 16px; font-size: 12px; }
+.dining-window {
+  background: var(--remind-bg);
+  border: 1px solid var(--remind-border);
+  border-radius: 10px;
+  padding: 0 10px;
+  color: var(--remind-ink);
+  font-size: 12px;
+}
+.dining-window summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+.dining-window p { margin: 0 0 9px; }
+@media (max-width: 600px) {
+  .ov-head__row { flex-wrap: wrap; gap: 6px; }
+  .ov-head__trip { width: 100%; }
+  .ov-head__actions { width: 100%; }
+  .ov-head__actions .countdown { margin-left: auto; display: flex; gap: 5px; align-items: center; }
+  .ov-head__actions .countdown__num { font-size: 15px; }
+  .ov-head__actions .countdown__label { margin: 0; }
+}
 
 .ov-head__actions {
   flex: none;

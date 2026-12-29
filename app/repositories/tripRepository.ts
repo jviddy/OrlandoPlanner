@@ -25,10 +25,33 @@ export class LocalTripRepository implements TripRepository {
     this.storage.setItem(`${this.prefix}${trip.tripId}`, JSON.stringify(trip))
     return { revision: 0 }
   }
-  async remove(id: string) { this.storage.removeItem(`${this.prefix}${id}`) }
+  private cacheKey(id: string) { return `orlando-cloud-cache:${id}` }
+
+  // Cloud drafts support reload and offline retries, but are never standalone trips.
+  cacheCloudTrip(trip: PersistedTrip) {
+    const current = this.storage.getItem(this.currentKey)
+    if (current === trip.tripId || this.storage.getItem(`${this.prefix}pending:${trip.tripId}`)) {
+      this.storage.setItem(this.cacheKey(trip.tripId), JSON.stringify(trip))
+    }
+    this.storage.removeItem(`${this.prefix}${trip.tripId}`)
+  }
+  async remove(id: string) {
+    this.storage.removeItem(`${this.prefix}${id}`)
+    // An empty pointer prevents a previously migrated legacy trip from resurfacing.
+    if (this.storage.getItem(this.currentKey) === id) this.storage.setItem(this.currentKey, '')
+  }
+  removeCloudCache(id: string) {
+    this.storage.removeItem(this.cacheKey(id))
+    this.storage.removeItem(`${this.prefix}pending:${id}`)
+  }
   async loadCurrent(): Promise<PersistedTrip | null> {
     const currentId = this.storage.getItem(this.currentKey)
+    if (currentId === '') return null
     if (currentId) {
+      const cached = this.storage.getItem(this.cacheKey(currentId))
+      if (cached) {
+        try { return migratePersistedTrip(JSON.parse(cached)) } catch { /* try local recovery */ }
+      }
       const current = await this.load(currentId)
       if (current) return current
     }
@@ -37,12 +60,21 @@ export class LocalTripRepository implements TripRepository {
     try {
       const migrated = migratePersistedTrip(JSON.parse(legacy))
       await this.saveCurrent(migrated)
+      this.storage.removeItem(this.legacyKey)
       return migrated
     } catch { return null }
   }
   async saveCurrent(trip: PersistedTrip) {
-    await this.save(trip)
+    const previous = this.storage.getItem(this.currentKey)
+    if (this.storage.getItem(this.cacheKey(trip.tripId))) {
+      this.storage.setItem(this.cacheKey(trip.tripId), JSON.stringify(trip))
+    } else {
+      await this.save(trip)
+    }
     this.storage.setItem(this.currentKey, trip.tripId)
+    if (previous && previous !== trip.tripId && !this.storage.getItem(`${this.prefix}pending:${previous}`)) {
+      this.removeCloudCache(previous)
+    }
     return { revision: 0 }
   }
 }
