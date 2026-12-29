@@ -62,7 +62,7 @@ onMounted(() => { if (!store.hasTrip) navigateTo('/new', { replace: true }) })
                 <a v-if="meal.place" :href="meal.place.url" target="_blank" rel="noopener noreferrer">{{ meal.place.linkLabel }} ↗</a>
                 <a v-if="meal.status === 'book' && meal.place" :href="meal.place.resort === 'disney' ? 'https://disneyworld.disney.go.com/dine-res/' : 'https://www.universalorlando.com/web/en/us/plan-your-visit/dining-experiences/reservations'" target="_blank" rel="noopener noreferrer">Find reservations ↗</a>
                 <NuxtLink :to="{path:'/plan',query:{day:group.day.id}}">Open day</NuxtLink>
-                <button v-if="!readOnly" type="button" class="meal-row__remove" :aria-label="'Remove '+meal.item.title+' from plan'" @click="removeMeal(group.day.id, meal.item.id)">Remove</button>
+                <button v-if="!readOnly" type="button" class="meal-row__remove" :aria-label="'Remove '+meal.item.title+' from plan'" title="Remove from plan" @click="removeMeal(group.day.id, meal.item.id)"><AppIcon name="trash" :size="15" /></button>
                 <button v-if="!readOnly && (meal.status === 'book' || meal.status === 'check')" type="button" @click="markBooked(group.day.id,meal.item.id)">Mark booked</button>
               </div>
               <MealCreditEditor :day-id="group.day.id" :item="meal.item" :place="meal.place" :read-only="readOnly" />
@@ -100,6 +100,6 @@ onMounted(() => { if (!store.hasTrip) navigateTo('/new', { replace: true }) })
 .meal-row__badge--booked { background:#e6f6ec; color:#256749; }
 .meal-row__actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:12px; color:var(--c-navy); font-weight:700; }
 .meal-row__actions button { padding:8px 10px; background:var(--c-navy); color:white; border-radius:8px; margin-left:auto; }
-.meal-row__actions .meal-row__remove { background:transparent; color:var(--warn-ink); border:1px solid var(--warm-border); margin-left:0; }
+.meal-row__actions .meal-row__remove { display:grid; place-items:center; padding:8px; background:transparent; color:var(--warn-ink); border:1px solid var(--warm-border); margin-left:0; }
 .dining-empty { padding:18px; border:1px solid var(--warm-border); background:white; border-radius:12px; font-size:13px; color:var(--text-muted); }
 </style>

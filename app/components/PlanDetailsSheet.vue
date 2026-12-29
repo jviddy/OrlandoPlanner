@@ -125,7 +125,7 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKeydown); nextTi
       <div class="detail-scroll">
         <section class="detail-plan">
           <div><span class="group-label">Plan</span><strong>{{ [day.parkId, day.secondParkId, day.thirdParkId].filter(Boolean).map((id) => parkName(id as string, store.customActivities)).join(' + ') || 'Day not set' }}</strong></div>
-          <button type="button" @click="changeDay">Change day</button>
+          <button type="button" @click="changeDay">Edit activities</button>
         </section>
 
         <div v-if="hotels.length || flights.length" class="detail-anchors">

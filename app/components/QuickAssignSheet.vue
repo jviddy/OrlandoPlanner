@@ -21,7 +21,7 @@ const { ensureLoaded: ensureCrowdsLoaded, prediction: crowdPrediction, backgroun
 
 const title = computed(() => {
   const day = store.selected
-  return day ? `Choose for ${dayMon(parseISO(day.date))}` : 'Choose activities'
+  return day ? `Headline activities · ${dayMon(parseISO(day.date))}` : 'Headline activities'
 })
 
 /**
@@ -166,7 +166,7 @@ function selectDay(index: number) {
   const day = store.days[index]
   if (!day) return
   store.selectDay(index)
-  if (route.path === '/plan') router.replace({ path: '/plan', query: { day: day.id } })
+  if (['/plan', '/plan/'].includes(route.path)) router.replace({ path: '/plan', query: { day: day.id } })
 }
 function moveDay(direction: -1 | 1) {
   if (store.selectedDay === null) return
@@ -203,7 +203,7 @@ function saveCustomActivity() {
  * Closing normally fades the sheet out — nice on this page, but a full
  * navigation swaps the whole screen underneath at the same time, so the
  * fading sheet is briefly left stacked on top of the new page. Skip the
- * animation for this one case so "Open day" reads as instant.
+ * animation for this one case so "Day details" reads as instant.
  */
 const instantClose = ref(false)
 function openDay() {
@@ -282,12 +282,12 @@ onBeforeUnmount(() => {
 
           <div v-if="selection[0]" class="selected-plan">
             <div v-for="(parkId, index) in selection" :key="parkId">
-              <span>{{ index === 0 ? 'Main plan' : `Activity ${index + 1}` }}</span>
+              <span>{{ index === 0 ? 'Main activity' : `Activity ${index + 1}` }}</span>
               <strong>{{ resolvePark(parkId, store.customActivities)?.name }}</strong>
               <div class="selected-plan__controls">
                 <button type="button" :disabled="index === 0" :aria-label="`Move ${resolvePark(parkId, store.customActivities)?.name} earlier`" @click="moveActivity(index, -1)">↑</button>
                 <button type="button" :disabled="index === selection.length - 1" :aria-label="`Move ${resolvePark(parkId, store.customActivities)?.name} later`" @click="moveActivity(index, 1)">↓</button>
-                <button type="button" class="selected-plan__remove" :aria-label="`Remove ${resolvePark(parkId, store.customActivities)?.name}`" @click="removeActivity(parkId)">×</button>
+                <button type="button" class="selected-plan__remove" title="Remove activity" :aria-label="`Remove ${resolvePark(parkId, store.customActivities)?.name}`" @click="removeActivity(parkId)"><AppIcon name="trash" :size="15" /></button>
               </div>
             </div>
             <p v-if="selection.length < 3" class="selection-hint">Choose up to {{ 3 - selection.length }} more {{ selection.length === 2 ? 'activity' : 'activities' }} below.</p>
@@ -502,10 +502,10 @@ onBeforeUnmount(() => {
 
         <div class="sheet__foot">
           <button type="button" class="sheet__btn sheet__btn--ghost" @click="openDay">
-            Open day
+            Day details
           </button>
           <button type="button" class="sheet__btn sheet__btn--go" @click="store.closeSheet()">
-            Close
+            Done
           </button>
         </div>
       </div>
@@ -578,9 +578,9 @@ onBeforeUnmount(() => {
 }
 .sheet__undo button { color:#ffd36a; font-weight:800; }
 .sheet__title {
-  overflow:hidden; font:700 17px var(--font-display);
+  font:700 16px/1.2 var(--font-display);
   color: var(--text);
-  text-align:center; text-overflow:ellipsis; white-space:nowrap;
+  text-align:center; text-wrap:balance;
 }
 .sheet__body {
   flex: 1;
@@ -616,7 +616,7 @@ onBeforeUnmount(() => {
 .selected-plan span { color:var(--text-dim); font-size:9px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
 .selected-plan strong { grid-column:1; color:var(--text); font-size:12px; }
 .selected-plan__controls { grid-column:2; grid-row:1 / span 2; display:flex; align-items:center; gap:2px; }
-.selected-plan__controls button { width:20px; height:20px; border-radius:6px; background:#f1f3f7; color:var(--c-navy); font-size:12px; font-weight:800; line-height:1; }
+.selected-plan__controls button { display:grid; place-items:center; width:28px; height:28px; border-radius:6px; background:#f1f3f7; color:var(--c-navy); font-size:12px; font-weight:800; line-height:1; }
 .selected-plan__controls button:disabled { opacity:.35; }
 .selected-plan__controls .selected-plan__remove { background:#fff0ee; color:#a04738; font-size:16px; }
 .selection-hint { color:var(--text-muted); font-size:10.5px; }

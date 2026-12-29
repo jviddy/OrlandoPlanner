@@ -57,8 +57,8 @@ function openDay(index: number) {
           <button
             type="button"
             class="cell"
-            :aria-label="`Day ${cell + 1}`"
-            @click="openDay(cell)"
+            :aria-label="readOnly ? `Day ${cell + 1} details` : `Choose headline activities for day ${cell + 1}, ${dayCell(cell).short || 'not set'}`"
+            @click="readOnly ? openDay(cell) : store.openSheet(cell)"
           >
             <span class="cell__dow">{{ colDow[ci] }} {{ dayCell(cell).dateNumber }}</span>
             <DayCircle
@@ -87,7 +87,7 @@ function openDay(index: number) {
               {{ dayCell(cell).hotel }}
             </span>
           </button>
-          <button v-if="!readOnly" class="assign" type="button" :aria-label="'Change activities for day '+(cell+1)" @click="store.openSheet(cell)">{{ dayCell(cell).parkId ? 'Edit' : '+ Set' }}</button>
+          <button v-if="!readOnly" class="day-details" type="button" :aria-label="`Day ${cell + 1} details`" @click="openDay(cell)">Details</button>
           <div v-if="store.days[cell]?.note.trim()" class="cell-note"><DayNotes :day-id="store.days[cell]!.id" :read-only="readOnly" icon-only /></div>
           </div>
         </template>
@@ -210,12 +210,13 @@ function openDay(index: number) {
   text-align: center;
   margin-top: 1px;
 }
-.assign {
+.day-details {
+  letter-spacing: -0.02em;
+  font-size: clamp(9px, 2.6vw, 11px);
   grid-row: 8;
   color: var(--c-navy);
   font-weight: 700;
-  font-size: 10px;
-  min-height: 24px;
+  min-height: 28px;
   width: 100%;
   max-width: 56px;
   border-radius: 7px;

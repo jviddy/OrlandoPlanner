@@ -86,7 +86,7 @@ function remove(i:number,item:DayItem){
 <div class="row"><strong class="grow">{{item.title}}</strong><span :class="{warn:needs}">{{confirmed?'Booked':status==='check'?'Check policy':needs?'To book':'Walk-in'}}</span></div>
 <div class="row"><NuxtLink :to="{path:'/plan',query:{day:day.id}}">{{dateLabel(day.date)}} {{time12(item.time)}} →</NuxtLink><span v-if="due&&!confirmed" :class="{warn:due<=today}">{{dueText(due)}} · {{dateLabel(due)}}</span></div>
 <p v-if="item.reference">Reference · {{item.reference}}</p>
-<div v-if="!locked" class="row"><button @click="toggle(i,item)">{{confirmed?'Mark unbooked':'Mark booked'}}</button><button @click="edit(item)">Deadline &amp; reference</button><button @click="remove(i,item)">Remove</button></div>
+<div v-if="!locked" class="row"><button @click="toggle(i,item)">{{confirmed?'Mark unbooked':'Mark booked'}}</button><button @click="edit(item)">Deadline &amp; reference</button><button type="button" class="remove-item" :aria-label="'Remove ' + item.title" title="Remove" @click="remove(i,item)"><AppIcon name="trash" :size="15" /></button></div>
 <form v-if="!locked&&editing===item.id" @submit.prevent="save(i,item)">
 <div class="row"><label>Book by<input type="date" v-model="dueEdit" class="input"/></label><label>Reference<input class="input" maxlength="120" v-model="refEdit"/></label></div>
 <div class="row"><button class="on">Save</button><button type="button" @click="editing=''">Cancel</button></div>
@@ -111,4 +111,5 @@ button:disabled{opacity:.5}
 p,small{color:var(--text-muted);line-height:1.45}
 .warn{color:var(--warn-ink);font-weight:700}
 strong{font-size:15px}
+button.remove-item{display:inline-grid;place-items:center;width:32px;min-height:32px;padding:0;color:var(--warn-ink);background:transparent;flex:none}
 </style>

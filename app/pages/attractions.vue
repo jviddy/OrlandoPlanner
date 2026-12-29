@@ -130,7 +130,7 @@ function remove(w:AttractionWish){
 <template v-if="!locked"><button :disabled="!i" :aria-label="'Move up '+w.title" @click="move(i,i-1)">↑</button><button :disabled="i===list.length-1" :aria-label="'Move down '+w.title" @click="move(i,i+1)">↓</button></template></div>
 <div class="row">
 <NuxtLink v-for="d in matches(w)" :key="d.id" :to="{path:'/plan',query:{day:d.id}}">{{dateLabel(d.date)}} →</NuxtLink>
-<button v-if="!locked" @click="start(w)">+ Add to day</button><button v-if="!locked" @click="remove(w)">Remove</button>
+<button v-if="!locked" @click="start(w)">+ Add to day</button><button v-if="!locked" type="button" class="remove-item" :aria-label="'Remove ' + w.title" title="Remove" @click="remove(w)"><AppIcon name="trash" :size="15" /></button>
 </div>
 <form v-if="active===w && !locked" @submit.prevent="schedule">
 <label>Trip day<select required v-model="date" class="input"><option value="">Select a date</option><option v-for="(d,i) in store.days" :key="d.id" :value="d.id">{{suitable(d.id,w)?'★ ':''}}{{dateLabel(d.date)}} · {{dayCell(i).short||'Unset'}}</option></select></label>
@@ -167,4 +167,5 @@ article .grow{flex:1 1 75px}
 article button{padding:7px}
 article .row{gap:5px}
 summary{padding:10px 0;color:var(--c-navy);font-weight:700;cursor:pointer}
+button.remove-item{display:inline-grid;place-items:center;width:32px;min-height:32px;padding:0;color:var(--warn-ink);background:transparent;flex:none}
 </style>

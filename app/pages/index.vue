@@ -10,6 +10,7 @@ const reminders=computed(()=>store.days.flatMap(d=>d.items).filter(item=>item.st
 const { viewMode } = useViewMode()
 const shareSheetRef = ref<{ open: () => void } | null>(null)
 const { meta, isServerBacked } = useServerTrip()
+const canEditActivities = computed(() => !isServerBacked(store.tripId) || meta.value?.canEdit)
 const canEditDetails = computed(() => !isServerBacked(store.tripId) || meta.value?.role === 'owner' || meta.value?.role === 'agent')
 
 onMounted(() => {
@@ -105,7 +106,8 @@ function fixAlert(dayIndex: number | undefined) {
 
           <div class="hint">
             <AppIcon name="info" :size="15" />
-            <span>Tap a day to see its itinerary.</span>
+            <span v-if="canEditActivities">Tap a day to choose headline activities. Tap Details to plan the day.</span>
+            <span v-else>Tap a day to see its itinerary.</span>
           </div>
         </div>
       </template>

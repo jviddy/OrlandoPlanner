@@ -51,6 +51,7 @@ export const ICONS = {
     'M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2 2 2 0 0 0 0 4 2 2 0 0 1-2 2H6a2 2 0 0 1-2-2 2 2 0 0 0 0-4Zm10-2v12',
   plane: 'M21 12 3 19.5l3.4-7.5L3 4.5 21 12ZM6.4 12H14',
   note: 'M5 3h10l4 4v14H5V3Zm10 0v5h4M8 12h8M8 16h8',
+  trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
   pencil: 'M4 20h4L18.5 9.5a2 2 0 0 0-3-3L5 17v3M14 6.5l3 3',
   calendar: 'M4 5h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM3 10h18M8 3v4M16 3v4',
   grid: 'M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z',

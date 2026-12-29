@@ -144,9 +144,10 @@ function submit() {
         v-if="item"
         type="button"
         class="iform__btn iform__btn--del"
+        :aria-label="'Remove ' + item.title" title="Remove item"
         @click="emit('remove')"
       >
-        Delete
+        <AppIcon name="trash" :size="16" />
       </button>
       <span class="iform__spacer" />
       <button type="button" class="iform__btn" @click="emit('cancel')">
@@ -240,6 +241,9 @@ function submit() {
   opacity: 0.5;
 }
 .iform__btn--del {
+  display:grid;
+  place-items:center;
+  padding:8px;
   background: transparent;
   color: var(--warn-ink);
 }
