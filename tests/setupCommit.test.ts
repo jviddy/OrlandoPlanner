@@ -10,6 +10,15 @@ function draft(mode: 'self' | 'booked' | 'guided'): SetupDraft {
 
 describe('setup commit', () => {
   beforeEach(() => setActivePinia(createPinia()))
+  it('notifies local persistence of the completed trip before a reload', () => {
+    const store = useTripStore()
+    let current = ''
+    store.$subscribe((_mutation, state) => {
+      current = state.created && state.days.length ? state.tripId : ''
+    })
+    commitSetupToTrip(store, draft('self'))
+    expect(current).toBe(store.tripId)
+  })
   it('commits booked facts as date-fixed anchors once', () => {
     const setup = draft('booked')
     setup.bookings.push({ id: 'setup-booking', title: 'Dinner', date: '2027-06-05', time: '18:00', parkId: 'ep', kind: 'dining' })

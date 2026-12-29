@@ -14,6 +14,7 @@ const setup = {
 it('keeps the manual plan blank and copies the dining package', () => {
   const store = {
     days: dates.map(date => ({ date, id: date, parkId: null })),
+    $patch(apply: () => void) { apply() },
     resetTrip() {}, updateFields() {}, applyTemplate(id: string) { expect(id).toBe('blank') },
   } as unknown as Parameters<typeof commitSetupToTrip>[0]
   expect(commitSetupToTrip(store, setup)).toBe(dates[0])
