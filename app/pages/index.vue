@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { bookingActions } from '~/utils/bookingWindows'
 import TripSetup from './new.vue'
 import { toISO, todayUTC, addDays } from '~/composables/useDates'
 import { useServerTrip } from '~/composables/useServerTrip'
@@ -7,7 +8,9 @@ useHead({ title: 'Orlando Trip Planner' })
 
 const store = useTripStore()
 
-const reminders=computed(()=>store.days.flatMap(d=>d.items).filter(item=>item.state!=='booked'&&item.deadline&&item.deadline<=toISO(addDays(todayUTC(),7))).sort((a,b)=>a.deadline!.localeCompare(b.deadline!)))
+const reminders=computed(()=>bookingActions(store.days,store.hotels,store.startDate,store.endDate).filter(a=>a.kind==='due'||a.date>=toISO(todayUTC())))
+const nextAction=computed(()=>reminders.value[0])
+
 const { viewMode } = useViewMode()
 const shareSheetRef = ref<{ open: () => void } | null>(null)
 const { meta, isServerBacked } = useServerTrip()
@@ -63,8 +66,8 @@ function fixAlert(dayIndex: number | undefined) {
         <ShareSheet ref="shareSheetRef" />
 
         <div class="scroll ov-body">
-          <NuxtLink v-if="reminders.length" class="upcoming" to="/bookings">{{reminders.length}} booking {{reminders.length===1?'deadline':'deadlines'}} due within a week or overdue · {{reminders[0]?.title}} →</NuxtLink>
-          <template v-for="a in store.alerts" :key="a.id">
+          <NuxtLink v-if="nextAction" class="upcoming" to="/bookings">{{nextAction.kind==='opens'?'Booking opens':'Booking deadline'}} · {{nextAction.date}} · {{nextAction.title}} →</NuxtLink>
+          <template v-for="a in store.alerts.filter(alert=>alert.id!=='dining-window')" :key="a.id">
             <details v-if="a.id === 'dining-window'" class="ov-alert dining-window">
               <summary>{{ a.title }}</summary>
               <p>{{ a.body }}</p>

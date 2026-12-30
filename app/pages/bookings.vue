@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { toISO,todayUTC,diffDays } from '~/composables/useDates'
+import { bookingOpening, diningOpeningInstant } from '~/utils/bookingWindows'
 import { mealBookingStatus } from '~/data/diningPlanner'
 import { formatRoute } from '~/data/airports'
 import type { DayItem } from '~/types/trip'
@@ -13,7 +14,7 @@ const {dayCell}=useDayCell()
 const dateLabel=(date:string)=>dowDayMon(parseISO(date))
 onMounted(()=>{if(!store.hasTrip) navigateTo('/new',{replace:true})})
 
-useHead({title:'Bookings · Orlando Planner'})
+useHead({title:'Holiday checklist · Orlando Planner'})
 const show=ref(false)
 const title=ref('')
 const date=ref('')
@@ -29,9 +30,17 @@ const entries=computed(()=>store.days.flatMap((day,i)=>day.items.filter(item=>it
  const status=item.kind==='dining'?mealBookingStatus(item):'book'
  const needs=!confirmed&&(status!=='walk-in'||!!item.deadline)
  const due=item.deadline||''
- return {day,i,item,confirmed,needs,due,status}
-})).sort((a,b)=>Number(b.needs)-Number(a.needs)||(a.due||'9999').localeCompare(b.due||'9999')||a.day.date.localeCompare(b.day.date)||a.item.time.localeCompare(b.item.time)))
+ const opening=bookingOpening(item,day.date,store.hotels,store.startDate,store.endDate)
+ return {day,i,item,confirmed,needs,due,status,opening,actionDate:[due,opening?.date].filter(Boolean).sort()[0]||'9999'}
+})).sort((a,b)=>Number(b.needs)-Number(a.needs)||a.actionDate.localeCompare(b.actionDate)||a.day.date.localeCompare(b.day.date)||a.item.time.localeCompare(b.item.time)))
 const visible=computed(()=>entries.value.filter(e=>filter.value==='all'||(filter.value==='todo'?e.needs:e.confirmed)))
+function openingText(d:string){
+ const days=diffDays(parseISO(d),parseISO(today))
+ return days<0?'Booking window open':days===0?'Opens today':'Opens in '+days+' days'
+}
+function localTime(d:string){
+ return new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(diningOpeningInstant(d))
+}
 function dueText(d:string){
  const days=diffDays(parseISO(d),parseISO(today))
  return days<0?'Overdue by '+(-days)+' days':days===0?'Due today':'Due in '+days+' days'
@@ -63,7 +72,7 @@ function remove(i:number,item:DayItem){
 </script>
 <template>
 <div class="screen hub"><ClientOnly><template v-if="store.hasTrip">
-<header><h1>Bookings</h1><TripNav active="bookings"/></header>
+<header><h1>Holiday checklist</h1><TripNav active="bookings"/></header>
 <main class="scroll">
 <div class="row"><strong class="grow">{{entries.filter(e=>e.needs).length}} to book or check</strong><button v-if="!locked" class="on" @click="show=!show">{{show?'Close':'+ Booking or reminder'}}</button></div>
 <form v-if="show && !locked" @submit.prevent="add">
@@ -82,9 +91,14 @@ function remove(i:number,item:DayItem){
 </details>
 <div class="row"><button v-for="opt in [{id:'all',label:'All'},{id:'todo',label:'To do'},{id:'booked',label:'Booked'}]" :key="opt.id" :class="{on:filter===opt.id}" @click="filter=opt.id">{{opt.label}}</button><NuxtLink to="/meals">Dining details →</NuxtLink></div>
 <p v-if="!visible.length" class="box">No matching bookings.</p>
-<article v-for="{day,i,item,confirmed,needs,due,status} in visible" :key="item.id">
+<article v-for="{day,i,item,confirmed,needs,due,status,opening} in visible" :key="item.id">
 <div class="row"><strong class="grow">{{item.title}}</strong><span :class="{warn:needs}">{{confirmed?'Booked':status==='check'?'Check policy':needs?'To book':'Walk-in'}}</span></div>
 <div class="row"><NuxtLink :to="{path:'/plan',query:{day:day.id}}">{{dateLabel(day.date)}} {{time12(item.time)}} →</NuxtLink><span v-if="due&&!confirmed" :class="{warn:due<=today}">{{dueText(due)}} · {{dateLabel(due)}}</span></div>
+<div v-if="opening && !confirmed" class="booking-opening">
+<strong>{{openingText(opening.date)}} · {{dateLabel(opening.date)}}</strong>
+<small>{{opening.reason}} · around {{localTime(opening.date)}} (your time). Subject to availability.</small>
+<a :href="opening.url" target="_blank" rel="noopener noreferrer">Restaurant &amp; reservations ↗</a>
+</div>
 <p v-if="item.reference">Reference · {{item.reference}}</p>
 <div v-if="!locked" class="row"><button @click="toggle(i,item)">{{confirmed?'Mark unbooked':'Mark booked'}}</button><button @click="edit(item)">Deadline &amp; reference</button><button type="button" class="remove-item" :aria-label="'Remove ' + item.title" title="Remove" @click="remove(i,item)"><AppIcon name="trash" :size="15" /></button></div>
 <form v-if="!locked&&editing===item.id" @submit.prevent="save(i,item)">
@@ -111,5 +125,6 @@ button:disabled{opacity:.5}
 p,small{color:var(--text-muted);line-height:1.45}
 .warn{color:var(--warn-ink);font-weight:700}
 strong{font-size:15px}
+.booking-opening{display:grid;gap:4px;background:#f2f6fc;padding:10px;border-radius:10px}
 button.remove-item{display:inline-grid;place-items:center;width:32px;min-height:32px;padding:0;color:var(--warn-ink);background:transparent;flex:none}
 </style>
