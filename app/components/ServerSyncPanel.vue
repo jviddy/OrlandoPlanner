@@ -74,7 +74,7 @@ function close() {
 
 <template>
   <div class="server-sync">
-    <button type="button" class="server-sync__trigger" :class="{ 'server-sync__trigger--saved': backed && syncStatus === 'saved' }" :title="statusLabel" :aria-expanded="open" :aria-label="statusLabel" @click="open = !open">
+    <button type="button" class="server-sync__trigger" :class="backed ? 'server-sync__trigger--' + syncStatus : ''" :title="statusLabel" :aria-expanded="open" :aria-label="statusLabel" @click="open = !open">
       <AppIcon name="cloud" :size="16" />
     </button>
 
@@ -153,6 +153,9 @@ function close() {
   border: none;
   cursor: pointer;
 }
+.server-sync__trigger--saving { background:#e8effb; color:#174f99; }
+.server-sync__trigger--offline { background:#fff3d6; color:#8a5200; }
+.server-sync__trigger--error, .server-sync__trigger--conflict { background:#fde8e7; color:#a12525; }
 .server-sync__trigger--saved { background:#e8f4ee; color:#176b4d; }
 @media(max-width:600px) {
   .server-sync .server-sync__panel { left: 0; right: auto; }

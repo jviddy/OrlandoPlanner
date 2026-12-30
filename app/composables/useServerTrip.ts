@@ -33,6 +33,7 @@ export interface ConflictInfo {
 
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null
 let browserListenersReady = false
+let retryDelay = 2_000
 
 function inferCanEdit(role: string): boolean {
   return role === 'owner' || role === 'agent' || role === 'editor'
@@ -77,6 +78,34 @@ export function useServerTrip() {
 
   function pendingKey(tripId: string): string {
     return `${PENDING_KEY}${tripId}`
+  }
+
+  // Persist the revision alongside the pending marker so a draft survives switching trips.
+  function markPending(value: ServerTripMeta) {
+    window.localStorage.setItem(pendingKey(value.tripId), JSON.stringify(value))
+  }
+
+  function pendingMeta(id: string): ServerTripMeta | null {
+    try { return normalizeMeta(JSON.parse(window.localStorage.getItem(pendingKey(id)) || 'null')) }
+    catch { return null }
+  }
+
+  function acknowledge(origin: ServerTripMeta, revision: number, snapshot: string) {
+    const next = { ...origin, revision }
+    const active = meta.value?.tripId === origin.tripId && store.tripId === origin.tripId
+    const cached = window.localStorage.getItem(`orlando-cloud-cache:${origin.tripId}`)
+    const latest = active ? persistedSnapshot() : cached
+    if (latest === snapshot) window.localStorage.removeItem(pendingKey(origin.tripId))
+    else if (latest) markPending(next)
+    if (!active) return
+    saveMeta(next)
+    lastSavedSnapshot.value = snapshot
+    conflict.value = null
+    retryDelay = 2_000
+    const dirty = latest !== snapshot
+    syncStatus.value = dirty ? 'saving' : 'saved'
+    message.value = dirty ? 'Saving your latest changes…' : 'All changes saved to your account.'
+    if (dirty) saveQueued.value = true
   }
 
   function setCapabilityToken(token: string | null, tripId = meta.value?.tripId ?? store.tripId) {
@@ -143,32 +172,44 @@ export function useServerTrip() {
 
   async function loadServerTrip(tripId: string, suppliedToken?: string): Promise<ServerTrip> {
     await initialize()
+    if (meta.value && meta.value.tripId === store.tripId && meta.value.tripId !== tripId && meta.value.canEdit) {
+      if (!saving.value && window.localStorage.getItem(pendingKey(store.tripId))) await flushAutoSave()
+    }
+    const draftMeta = pendingMeta(tripId) || (meta.value?.tripId === tripId ? meta.value : null)
+    const draft = window.localStorage.getItem(`orlando-cloud-cache:${tripId}`)
     const token = suppliedToken || capabilityTokenFromLocation() || window.sessionStorage.getItem(`${CAPABILITY_KEY}${tripId}`) || ''
     if (token) setCapabilityToken(token, tripId)
     else capabilityToken.value = null
     const result = await $fetch<ServerTrip>(`/api/trips/${tripId}`, { headers: authHeaders() })
+    const recover = Boolean(draft && draftMeta && result.canEdit && window.localStorage.getItem(pendingKey(tripId)))
+    const loaded = recover ? migratePersistedTrip(JSON.parse(draft!)) : migratePersistedTrip(result.trip)
     applyingRemote.value = true
     try {
       store.$reset()
-      Object.assign(store, migratePersistedTrip(result.trip))
-      await new LocalTripRepository(window.localStorage).saveCurrent(migratePersistedTrip(result.trip))
+      Object.assign(store, loaded)
+      await new LocalTripRepository(window.localStorage).saveCurrent(loaded)
     } finally {
       await nextTick()
       applyingRemote.value = false
     }
     saveMeta({
       tripId: result.trip.tripId,
-      revision: result.revision,
+      revision: recover ? draftMeta!.revision : result.revision,
       role: result.role,
       visibility: result.visibility,
       canEdit: result.canEdit,
       canManageSharing: result.canManageSharing,
     })
     lastSavedSnapshot.value = JSON.stringify(migratePersistedTrip(result.trip))
-    window.localStorage.removeItem(pendingKey(result.trip.tripId))
     conflict.value = null
     message.value = ''
     syncStatus.value = result.canEdit ? 'saved' : 'readonly'
+    if (recover && draftMeta!.revision !== result.revision) {
+      conflict.value = { revision: result.revision, trip: result.trip }
+      syncStatus.value = 'conflict'
+      message.value = 'Your device has unsaved changes. Choose which version to keep.'
+    } else if (recover) scheduleAutoSave(0)
+    else window.localStorage.removeItem(pendingKey(result.trip.tripId))
     return result
   }
 
@@ -182,6 +223,7 @@ export function useServerTrip() {
       syncStatus.value = 'readonly'
       return false
     }
+    if (conflict.value) return false
     if (saving.value) {
       saveQueued.value = true
       return false
@@ -194,6 +236,8 @@ export function useServerTrip() {
       return true
     }
 
+    const origin = { ...meta.value }
+    markPending(origin)
     saving.value = true
     syncStatus.value = 'saving'
     message.value = ''
@@ -205,13 +249,10 @@ export function useServerTrip() {
         headers: { 'If-Match': String(meta.value.revision), ...authHeaders() },
         body: payload,
       })
-      saveMeta({ ...meta.value, revision: result.revision })
-      lastSavedSnapshot.value = snapshot
-      window.localStorage.removeItem(pendingKey(store.tripId))
-      syncStatus.value = 'saved'
-      message.value = 'All changes saved to your account.'
+      acknowledge(origin, result.revision, snapshot)
       return true
     } catch (err: any) {
+      if (meta.value?.tripId !== origin.tripId || store.tripId !== origin.tripId) return false
       const data = err?.data ?? err?.response?._data
       if (data?.code === 'revision_conflict' && data?.currentRevision) {
         await fetchServerVersion(data.currentRevision)
@@ -222,6 +263,10 @@ export function useServerTrip() {
       } else {
         syncStatus.value = 'error'
         message.value = data?.statusMessage || 'Cloud save failed. Your changes remain safe on this device.'
+        if (!data?.statusCode || data.statusCode >= 500 || data.statusCode === 429) {
+          scheduleAutoSave(retryDelay)
+          retryDelay = Math.min(retryDelay * 2, 60_000)
+        }
       }
       return false
     } finally {
@@ -237,8 +282,9 @@ export function useServerTrip() {
     if (typeof window === 'undefined' || applyingRemote.value) return
     if (!meta.value || meta.value.tripId !== store.tripId || !meta.value.canEdit) return
     const snapshot = persistedSnapshot()
-    if (snapshot === lastSavedSnapshot.value) return
-    window.localStorage.setItem(pendingKey(store.tripId), '1')
+    if (snapshot === lastSavedSnapshot.value && !saving.value && !window.localStorage.getItem(pendingKey(store.tripId))) return
+    if (conflict.value) return
+    markPending(meta.value)
     syncStatus.value = navigator.onLine ? 'saving' : 'offline'
     if (autosaveTimer) clearTimeout(autosaveTimer)
     autosaveTimer = setTimeout(() => { void flushAutoSave() }, delay)
@@ -259,9 +305,11 @@ export function useServerTrip() {
 
   async function fetchServerVersion(revision: number) {
     if (!meta.value) return
+    const id = meta.value.tripId
     try {
       const result = await $fetch<{ trip: PersistedTrip; revision: number }>(`/api/trips/${meta.value.tripId}`, { headers: authHeaders() })
-      conflict.value = { revision, trip: result.trip }
+      if (meta.value?.tripId !== id || store.tripId !== id) return
+      conflict.value = { revision: result.revision, trip: result.trip }
       message.value = 'This trip was changed somewhere else. Choose which version to keep.'
     } catch {
       syncStatus.value = 'error'
@@ -270,7 +318,8 @@ export function useServerTrip() {
   }
 
   async function keepLocal() {
-    if (!meta.value || !conflict.value) return false
+    if (!meta.value || !conflict.value || saving.value) return false
+    const origin = { ...meta.value }
     saving.value = true
     syncStatus.value = 'saving'
     const snapshot = persistedSnapshot()
@@ -280,12 +329,7 @@ export function useServerTrip() {
         headers: { 'If-Match': String(conflict.value.revision), ...authHeaders() },
         body: JSON.parse(snapshot),
       })
-      saveMeta({ ...meta.value, revision: result.revision })
-      lastSavedSnapshot.value = snapshot
-      window.localStorage.removeItem(pendingKey(store.tripId))
-      conflict.value = null
-      syncStatus.value = 'saved'
-      message.value = 'Your version is now saved to the cloud.'
+      acknowledge(origin, result.revision, snapshot)
       return true
     } catch (err: any) {
       const data = err?.data ?? err?.response?._data
@@ -295,6 +339,10 @@ export function useServerTrip() {
       return false
     } finally {
       saving.value = false
+      if (saveQueued.value) {
+        saveQueued.value = false
+        scheduleAutoSave(0)
+      }
     }
   }
 
@@ -312,8 +360,7 @@ export function useServerTrip() {
   }
 
   function cancelConflict() {
-    conflict.value = null
-    syncStatus.value = 'error'
+    syncStatus.value = 'conflict'
     message.value = 'The conflict is unresolved. Your local copy remains safe.'
   }
 
