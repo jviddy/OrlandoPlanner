@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { PARK_BY_ID } from '~/data/parks'
-import { TEMPLATES, templateParkId } from '~/data/templates'
+import { TEMPLATES, templatePlan } from '~/data/templates'
 
+import { makeParkScore } from '~/utils/parkScoring'
+import { useCrowdPredictions } from '~/composables/useCrowdPredictions'
+const crowd=useCrowdPredictions()
+onMounted(()=>{void crowd.ensureLoaded()})
 useHead({ title: 'Pick a starting point · Orlando Planner' })
 
 const store = useTripStore()
@@ -20,11 +24,10 @@ const headline = computed(() => `${store.dayCount} days to fill.`)
 /** Up to 11 preview circles that mirror what the template will lay down. */
 function preview(pattern: string[] | null, limit = 11) {
   const n = store.dayCount || 10
-  const out: (string | null)[] = []
-  for (let i = 0; i < Math.min(limit, n); i++) {
-    out.push(templateParkId(pattern, i, n))
-  }
-  return out
+  return templatePlan(pattern,n,store.days.map(d=>d.date),store.ticketDays,store.days.map(day=>{
+    const fixed=day.items.filter(item=>item.anchor==='date'||item.state==='booked').map(item=>item.parkId||null)
+    return (strategy.value==='fill-unset'||fixed.length) ? [day.parkId,day.secondParkId,day.thirdParkId,...fixed] : []
+  }),makeParkScore(store.hotels,store.startDate,store.endDate,crowd.prediction)).slice(0,limit)
 }
 
 function pick(id: string) {
@@ -43,7 +46,7 @@ const conflicts = computed(() => {
 
 function applySelected() {
   if (!selectedId.value) return
-  store.applyTemplate(selectedId.value, strategy.value)
+  store.applyTemplate(selectedId.value, strategy.value, makeParkScore(store.hotels,store.startDate,store.endDate,crowd.prediction))
   navigateTo(route.query.return === 'plan' ? '/plan' : '/')
 }
 </script>
@@ -58,7 +61,7 @@ function applySelected() {
           </NuxtLink>
           <h1>{{ headline }}</h1>
           <p class="tp__lede">
-            Start empty, or drop in a shape you can pull apart.
+            Suggestions respect ticket days, existing bookings, predicted crowds and nearby hotels where data is available.
           </p>
         </header>
 
@@ -114,7 +117,7 @@ function applySelected() {
             </label>
             <label>
               <input v-model="strategy" type="radio" value="replace-movable" />
-              <span><strong>Replace movable plans</strong><small>Replaces parks, notes and ideas. Fixed bookings stay.</small></span>
+              <span><strong>Regenerate unlocked park days</strong><small>Changes parks on days without fixed bookings. Notes and activities stay.</small></span>
             </label>
           </fieldset>
           <p v-if="store.created" class="tp__conflict">

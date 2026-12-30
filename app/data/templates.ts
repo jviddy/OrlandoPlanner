@@ -5,6 +5,9 @@
  *
  * Preview circles on the picker card are a literal miniature of the pattern.
  */
+import { suggestParks, type ParkScore } from '../utils/setupRecommendation'
+import type { TicketDays } from '../types/trip'
+
 export interface Template {
   id: 'blank' | 'disney' | 'both'
   name: string
@@ -37,7 +40,7 @@ export const TEMPLATES: Template[] = [
     name: 'Best of both worlds',
     meta: 'Disney + Universal',
     blurb:
-      'Split the trip — Universal front half, Disney back half, water park in the middle.',
+      'A balanced mix of Disney and Universal parks, with time to recover.',
     pattern: [
       'travel', 'eu', 'usf', 'ioa', 'pool', 'eu', 'shop', 'vb', 'rest', 'mk',
       'ep', 'hs', 'pool', 'ak', 'mk', 'rest', 'travel',
@@ -45,49 +48,15 @@ export const TEMPLATES: Template[] = [
   },
 ]
 
-const RECOVERY_DAYS = new Set(['pool', 'shop', 'rest'])
-
-/**
- * Expand a seed into a complete trip without internal travel days, adjacent
- * duplicates, or more than three demanding park days in a row.
- */
-export function templatePlan(pattern: string[] | null, n: number): Array<string | null> {
-  if (n <= 0) return []
-  if (!pattern) return Array.from({ length: n }, () => null)
-  const seed = pattern.filter((id) => id !== 'travel')
-  const result: Array<string | null> = Array.from({ length: n }, () => null)
-  result[0] = 'travel'
-  if (n > 1) result[n - 1] = 'travel'
-  if (!seed.length) return result
-
-  let cursor = 0
-  let parkRun = 0
-  let previous = 'travel'
-  for (let index = 1; index < n - 1; index++) {
-    let candidate = seed[cursor % seed.length]!
-    cursor++
-    if (candidate === previous && seed.length > 1) {
-      candidate = seed[cursor % seed.length]!
-      cursor++
-    }
-    const demanding = !RECOVERY_DAYS.has(candidate)
-    if (demanding && parkRun >= 3) {
-      candidate = 'rest'
-      parkRun = 0
-    } else {
-      parkRun = demanding ? parkRun + 1 : 0
-    }
-    result[index] = candidate
-    previous = candidate
-  }
-  return result
+export function templatePlan(pattern: string[] | null, n: number, dates?: string[], ticketDays: TicketDays = {disney:0,universal:0}, locked: (string|null)[][] = [], score?: ParkScore): Array<string | null> {
+  if (!pattern || n <= 0) return Array.from({ length: Math.max(0,n) }, () => null)
+  const both = pattern.some(id=>['usf','ioa','eu','vb'].includes(id))
+  return suggestParks({
+    pace:'full',party:'adults',heatTolerance:'medium',thrillLevel:'mixed',
+    priorities: both ? ['Disney parks','Universal parks'] : ['Disney parks'],
+    mustDoParks:[],ticketDays:both?ticketDays:{...ticketDays,universal:0},bookings:[],
+  },dates || Array.from({length:n},(_,i)=>String(i)),score,locked)
 }
-
-/** Build a parkId for day `i` of `n`, per a template's generated plan. */
-export function templateParkId(
-  pattern: string[] | null,
-  i: number,
-  n: number,
-): string | null {
-  return templatePlan(pattern, n)[i] ?? null
+export function templateParkId(pattern: string[] | null, i: number, n: number): string | null {
+  return templatePlan(pattern,n)[i] ?? null
 }

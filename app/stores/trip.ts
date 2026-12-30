@@ -6,7 +6,7 @@ import {
   type CustomActivity,
   type ResortKey,
 } from '~/data/parks'
-import { TEMPLATES, templateParkId } from '~/data/templates'
+import { TEMPLATES, templateParkId, templatePlan } from '~/data/templates'
 import {
   addDays,
   diffDays,
@@ -14,6 +14,7 @@ import {
   toISO,
   todayUTC,
 } from '~/composables/useDates'
+import type { ParkScore } from '~/utils/setupRecommendation'
 import type { Day, DayItem, TripState, RestaurantPriority } from '~/types/trip'
 import {
   createStableId,
@@ -432,28 +433,21 @@ export const useTripStore = defineStore('orlando-trip', {
       return days
     },
 
-    applyTemplate(id: string, strategy: 'fill-unset' | 'replace-movable' = 'fill-unset') {
+    applyTemplate(id: string, strategy: 'fill-unset' | 'replace-movable' = 'fill-unset', score?: ParkScore) {
       const tpl = TEMPLATES.find((t) => t.id === id)
       if (!tpl || !this.datesValid) return
-      if (!this.created || !this.days.length) {
-        this.days = []
-        this.days = this.buildDays(tpl.pattern)
-      } else {
-        this.days = this.days.map((day, index) => {
-          const suggested = templateParkId(tpl.pattern, index, this.days.length)
-          if (strategy === 'fill-unset') {
-            return day.parkId || day.secondParkId || day.thirdParkId ? day : { ...day, parkId: suggested }
-          }
-          return {
-            ...day,
-            parkId: suggested,
-            secondParkId: null,
-            thirdParkId: null,
-            note: '',
-            items: day.items.filter((item) => item.anchor === 'date'),
-          }
-        })
-      }
+      if (!this.days.length) this.days = this.buildDays(null)
+      const locked = this.days.map(day => {
+        if (strategy === 'fill-unset' && day.parkId || day.items.some(item=>item.anchor==='date' || item.state==='booked')) {
+          return [day.parkId,day.secondParkId,day.thirdParkId, ...day.items.filter(item=>item.anchor==='date'||item.state==='booked').map(item=>item.parkId||null)]
+        }
+        return []
+      })
+      const proposed = templatePlan(tpl.pattern,this.days.length,this.days.map(day=>day.date),this.ticketDays,locked,score)
+      this.days = this.days.map((day,index)=>{
+        if (locked[index]?.some(Boolean)) return day.parkId ? day : {...day,parkId:proposed[index]??null}
+        return {...day,parkId:proposed[index]??null,secondParkId:null,thirdParkId:null}
+      })
       this.created = true
       this.selectedDay = null
       this.sheetOpen = false

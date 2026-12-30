@@ -5,6 +5,8 @@ import { useSetupStore } from '~/stores/setup'
 import { restaurantParkId, findPlace } from '~/data/places'
 import { PARKS } from '~/data/parks'
 import { recommendSetup } from '~/utils/setupRecommendation'
+import { makeParkScore } from '~/utils/parkScoring'
+import { useCrowdPredictions } from '~/composables/useCrowdPredictions'
 import { commitSetupToTrip } from '~/utils/setupCommit'
 import { useServerTrip } from '~/composables/useServerTrip'
 
@@ -59,7 +61,9 @@ function updateBookingTitle(booking: typeof setup.bookings[number], value:string
   const place=findPlace('restaurant',value)
   if (place) booking.parkId=restaurantParkId(place) ?? ''
 }
-function commit(guided: boolean) {
+const crowd = useCrowdPredictions()
+onMounted(()=>{void crowd.ensureLoaded()})
+async function commit(guided: boolean) {
   if (!ready.value) return
   if (store.hasTrip) {
     if (!window.confirm('Starting this trip will replace the current trip on this device. Continue?')) return
@@ -68,7 +72,8 @@ function commit(guided: boolean) {
   setup.name = setup.name.trim()
   setup.mode = guided ? 'guided' : 'self'
   setup.templateId = 'blank'
-  const firstDayId = commitSetupToTrip(store, setup)
+  if (guided) await crowd.ensureLoaded()
+  const firstDayId = commitSetupToTrip(store, setup, makeParkScore(setup.hotels,setup.startDate,setup.endDate,crowd.prediction))
   if (!firstDayId) return
   setup.clear()
   // Account-backed creation is automatic. Signed-out users simply keep the

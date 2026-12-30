@@ -1,8 +1,8 @@
 import type { useTripStore } from '~/stores/trip'
 import type { SetupDraft } from '~/stores/setup'
-import { recommendSetup, suggestParks } from '~/utils/setupRecommendation'
+import { recommendSetup, suggestParks, type ParkScore } from '~/utils/setupRecommendation'
 
-export function commitSetupToTrip(store: ReturnType<typeof useTripStore>, setup: SetupDraft): string | null {
+export function commitSetupToTrip(store: ReturnType<typeof useTripStore>, setup: SetupDraft, score?: ParkScore): string | null {
   const mode = setup.mode
   if (!mode || !setup.startDate || !setup.endDate || setup.endDate < setup.startDate) return null
   store.resetTrip()
@@ -21,7 +21,7 @@ export function commitSetupToTrip(store: ReturnType<typeof useTripStore>, setup:
     store.diningPlan = setup.diningPlan ? { ...setup.diningPlan } : null
     store.applyTemplate(templateId)
     if (mode === 'guided') {
-      const parks = suggestParks(setup, store.days.map(day => day.date))
+      const parks = suggestParks(setup, store.days.map(day => day.date), score)
       store.days.forEach((day, i) => { day.parkId = parks[i] ?? null })
     }
     for (const booking of setup.bookings) {

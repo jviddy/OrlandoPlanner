@@ -171,7 +171,7 @@ describe('starting shape safety', () => {
     expect(store.days[1]!.parkId).toBe('mk')
   })
 
-  it('replaces movable content while retaining fixed bookings', () => {
+  it('regenerates unlocked days while retaining notes, ideas and fixed bookings', () => {
     const store = useTripStore()
     store.$patch(blank14DayTrip())
     store.days[2]!.parkId = 'ak'
@@ -183,8 +183,8 @@ describe('starting shape safety', () => {
 
     store.applyTemplate('disney', 'replace-movable')
 
-    expect(store.days[2]!.parkId).toBe('ep')
-    expect(store.days[2]!.note).toBe('')
-    expect(store.days[2]!.items.map((item) => item.id)).toEqual(['fixed'])
+    expect(store.days[2]!.parkId).toBe('ak')
+    expect(store.days[2]!.note).toBe('Old plan')
+    expect(store.days[2]!.items.map((item) => item.id)).toEqual(['fixed', 'idea'])
   })
 })
