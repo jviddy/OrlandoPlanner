@@ -75,9 +75,10 @@ const rows = computed(()=>{
   for(const id of parkTimes.value){
     const name=parkName(id,store.customActivities)
     const start=opening(id,/^Park hours/)
-    if(start) suggest(start,name+' opens')
-    const end=hours.value[id]?.find(l=>l.startsWith('Park hours'))?.split('–')[1]
-    if(end) suggest(end,name+' closes')
+    const prefix=hours.value[id]?.some(l=>l.endsWith(' · estimated'))?'Est. ':''
+    if(start) suggest(start,prefix+name+' opens')
+    const end=hours.value[id]?.find(l=>l.startsWith('Park hours'))?.split('–')[1]?.slice(0,5)
+    if(end) suggest(end,prefix+name+' closes')
   }
   function order(row:typeof result[number]){
     if(!row.item.time)return '99'
